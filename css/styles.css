@@ -1213,3 +1213,7 @@ body.is-login .guia-btn { display: none; }
 .pt-lote li { display: grid; grid-template-columns: minmax(0, 1fr) 130px; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line-2); font-size: 13.5px; }
 .pt-nota { margin: 12px 0 0; }
 .pt-borrar { display: flex; justify-content: flex-end; margin-top: 6px; }
+
+.pt-buscar { margin-bottom: 6px; }
+.pt-lista-mb { height: auto; padding: 4px; }
+.pt-lista-mb option { padding: 5px 8px; border-radius: 6px; }

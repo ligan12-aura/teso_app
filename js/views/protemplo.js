@@ -179,7 +179,10 @@ function editarCompromiso(ctx, c) {
   return modal({
     title: c ? 'Compromiso pro templo' : 'Nuevo comprometido',
     body: `<p class="muted">Hermano que se comprometió a ofrendar un monto voluntario todos los meses para pagar el préstamo de la ampliación del templo.</p>
-      <label class="field"><span>Hermano</span><select name="miembroId" required><option value="">Elige…</option>${opcionesMiembros(data, c?.miembroId)}</select></label>
+      <label class="field"><span>Hermano</span>
+        <div class="search pt-buscar">${icon('search', 16)}<input type="search" data-buscar-mb placeholder="Escribe el nombre para buscar…" autocomplete="off" aria-label="Buscar hermano"></div>
+        <select name="miembroId" required size="6" class="pt-lista-mb"><option value="">Elige…</option>${opcionesMiembros(data, c?.miembroId)}</select>
+        <small class="muted" data-buscar-n></small></label>
       <label class="check"><input type="checkbox" name="pareja" ${c?.conyugeId ? 'checked' : ''}> Es un compromiso del matrimonio <small class="muted" data-cy></small></label>
       <div class="form-row">
         <label class="field"><span>Monto mensual</span><input name="monto" inputmode="numeric" class="input-money" value="${c ? Number(c.monto).toLocaleString('es-CL') : ''}" placeholder="0" required></label>
@@ -200,6 +203,20 @@ function editarCompromiso(ctx, c) {
         f.querySelector('[data-cy]').textContent = c2 ? `(con ${c2.nombre})` : m ? '(sin cónyuge en su ficha)' : '';
       };
       f.miembroId.addEventListener('change', cy); cy();
+      // buscador: filtra la lista por palabras, sin tildes ni mayúsculas (como los demás buscadores)
+      const todas = [...f.miembroId.options].slice(1).map((o) => ({ v: o.value, t: o.textContent }));
+      const bus = f.querySelector('[data-buscar-mb]');
+      bus.addEventListener('input', () => {
+        const q = sinTildes(bus.value.trim());
+        const elegido = f.miembroId.value;
+        const vis = q ? todas.filter((o) => coincide(o.t, q)) : todas;
+        f.miembroId.innerHTML = `<option value="">${vis.length ? 'Elige…' : 'Nadie coincide'}</option>` + vis.map((o) => `<option value="${esc(o.v)}" ${o.v === elegido ? 'selected' : ''}>${esc(o.t)}</option>`).join('');
+        if (vis.length === 1) f.miembroId.value = vis[0].v;
+        f.querySelector('[data-buscar-n]').textContent = q ? `${vis.length} coincidencia${vis.length === 1 ? '' : 's'}` : '';
+        cy();
+      });
+      bus.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); f.miembroId.focus(); } if (e.key === 'Enter') e.preventDefault(); });
+      if (!c) setTimeout(() => bus.focus(), 50);
       f.vigente.addEventListener('change', () => { f.querySelector('[data-hasta]').hidden = f.vigente.checked && !f.hasta.value; if (!f.vigente.checked && !f.hasta.value) f.hasta.value = hoyMes; });
       f.querySelector('[data-borrar]')?.addEventListener('click', async () => {
         if (!(await confirmar('Se eliminará este compromiso. Solo se puede si no tiene aportes registrados; si ya entregó, márcalo como terminado.', { titulo: 'Eliminar compromiso', boton: 'Eliminar', danger: true }))) return;
