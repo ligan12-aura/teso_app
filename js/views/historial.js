@@ -1,5 +1,5 @@
 // Historial de cambios: quién modificó qué y cuándo (solo administrador, tesorero y pastor)
-import { icon, esc, modal, emptyState, sinTildes, coincide } from '../ui.js';
+import { icon, esc, modal, emptyState, sinTildes, coincide, fecha, mesLargo, cap } from '../ui.js';
 import { call } from '../api.js';
 
 const ACCIONES = {
@@ -30,13 +30,17 @@ const CAMPOS = {
 const OP = { crear: 'Creó', editar: 'Editó', borrar: 'Eliminó' };
 const ROL = { admin: 'Administrador', tesorero: 'Tesorero', pastor: 'Pastor', secretaria: 'Secretaría', lider: 'Líder' };
 const nombreCampo = (k) => CAMPOS[k] || k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()).replace(/ Id$/, '');
-const cuando = (t) => new Date(t).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' });
+const cuando = (t) => { const d = new Date(t); const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return `${fecha(local)}, ${d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false })}`; };
 export const accionTexto = (a) => ACCIONES[a] || 'Modificó datos';
 
 function valor(k, v) {
   if (v === '') return '<i class="muted">vacío</i>';
   if (k === 'presentes') return `${String(v).split(',').filter(Boolean).length} presentes`;
   if (k === 'archivoId') return v ? 'adjunto' : 'sin adjunto';
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return esc(fecha(v));
+  if (typeof v === 'string' && /^\d{4}-\d{2}$/.test(v)) return esc(cap(mesLargo(v)));
+  if (v === true || v === 'si') return 'sí';
+  if (v === false || v === 'no') return 'no';
   if (k === 'monto' || k === 'itemMensual' || k === 'presupuestoMensual' || k === 'cuota' || k === 'pagoMonto') return `$${Number(v).toLocaleString('es-CL')}`;
   return esc(v);
 }
@@ -54,7 +58,7 @@ const filaHtml = (c) => `
     <summary>
       <span class="hc-ico">${icon(c.accion && c.accion.startsWith('delete') || /anular/i.test(c.accion) ? 'trash' : 'edit', 15)}</span>
       <span class="hc-main"><b>${esc(c.usuario || '—')}</b> <small class="muted">${esc(ROL[c.rol] || c.rol || '')}</small><br><span>${esc(accionTexto(c.accion))}${c.detalle && c.detalle[0] ? ` · ${esc(c.detalle[0].etiqueta)}` : ''}${c.n > 1 ? ` <span class="tag tag-gris">${c.n} cambios</span>` : ''}</span></span>
-      <small class="hc-t muted">${esc(cuando(c.t))}</small>
+      <small class="hc-t muted">${esc(cuando(c.t))}<span class="hc-chev">${icon('chevR', 14)}</span></small>
     </summary>
     ${detalleHtml(c)}
   </details>`;

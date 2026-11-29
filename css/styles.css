@@ -1189,3 +1189,13 @@ body.is-login .guia-btn { display: none; }
 .hc-mas { display: flex; justify-content: center; margin-top: 10px; }
 .dz-quien .link-btn { font-size: 12px; margin-left: 4px; }
 @media (max-width: 640px) { .hc-item summary { grid-template-columns: auto minmax(0, 1fr); } .hc-t { grid-column: 2; } .hc-det { margin-left: 0; } }
+
+/* Puntualidad: separación entre la leyenda del gráfico y "Sin entregar el diezmo de…" (.dm-tit la anulaba) */
+.dm-tit.punt-tit { margin-top: 20px; }
+/* Historial de cambios: la fila indica que se abre */
+.hc-t { display: inline-flex; align-items: center; gap: 6px; }
+.hc-chev { display: inline-grid; color: var(--muted); transition: transform 160ms var(--ease-out); }
+.hc-item[open] .hc-chev { transform: rotate(90deg); }
+.hc-item summary { border-radius: 10px; transition: background-color .12s ease; }
+@media (hover: hover) and (pointer: fine) { .hc-item summary:hover { background: var(--surface-2); } }
+.hc-item summary:focus-visible { outline: 2px solid var(--navy-3); outline-offset: 2px; }

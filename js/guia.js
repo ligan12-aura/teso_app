@@ -30,7 +30,7 @@ const PAGINAS = {
     { en: '.pres-strip', titulo: 'Presupuesto', texto: 'Cuánto del presupuesto mensual se ha gastado, incluidos los ítems transferidos a los ministerios.' },
     { en: 't:Gastos por tipo', titulo: 'Gastos por tipo', texto: 'En qué se fue el dinero. Toca un tipo para filtrar el libro y ver sus movimientos.' },
     { en: 't:Libro de movimientos', titulo: 'Libro de movimientos', texto: 'Todos los ingresos y gastos con su saldo. Busca, filtra y usa el lápiz para corregir o el basurero para eliminar.' },
-    { en: 'b:Registrar culto', titulo: 'Registrar', texto: '«Registrar culto» anota lo recaudado en un culto; «Ingreso» y «Gasto» anotan un movimiento suelto con su respaldo.' },
+    { en: 'b:Registrar culto', titulo: 'Registrar', texto: '«Registrar culto» anota las ofrendas de un culto; «Ingreso» y «Gasto» anotan un movimiento suelto con su respaldo; «A ministerio» entrega dinero extra a un ministerio, además de su ítem.' },
   ],
   ministerios: [
     { en: '.kpis', titulo: 'Resumen', texto: 'Ministerios activos, presupuesto del mes, lo gastado y los gastos que aún no tienen boleta.' },
@@ -107,7 +107,7 @@ const PAGINAS = {
     { en: 't:Discipulados en hogares', titulo: 'Resumen', texto: 'Líderes, personas, última reunión, promedio y cuántos requieren atención en cada grupo.' },
   ],
   admin: [
-    { en: '.tabs', titulo: 'Configuración', texto: 'Presupuesto, ministerios, usuarios, datos generales e importación del historial, cada uno en su pestaña.' },
+    { en: '.tabs', titulo: 'Configuración', texto: 'Presupuesto, ministerios, usuarios, datos generales, importación del historial y el historial de cambios, cada uno en su pestaña.' },
     { en: 't:Presupuesto mensual', titulo: 'Presupuesto general', texto: 'El tope de gasto mensual de la tesorería. Al cambiarlo, elige desde qué mes rige: los meses anteriores no cambian.' },
     { en: 't:ítem y presupuesto', titulo: 'Ministerios', texto: 'Ítem = lo que se le transfiere cada mes; presupuesto = lo máximo que puede gastar. Guarda al final.' },
   ],
