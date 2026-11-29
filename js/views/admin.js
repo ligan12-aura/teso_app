@@ -2,6 +2,7 @@ import { lideraMinisterio } from '../calc.js';
 import { icon, esc, money, modal, formData, toast, fecha, emptyState, pesos, formatoPesos, confirmar } from '../ui.js';
 import { call, isDemo, conExterno as conGoogle } from '../api.js';
 import { renderImportar } from './importar.js';
+import { renderHistorial } from './historial.js';
 import { exportarExcel } from '../export.js';
 import { gastoGeneralPromedio, totalItems, presupuestoGeneralMensual } from '../calc.js';
 import { mesLargo, prevMonth } from '../ui.js';
@@ -17,7 +18,7 @@ export function render(root, ctx) {
   root.innerHTML = `
   <section class="page-head"><div><span class="eyebrow">Administración</span><h1>Configuración</h1></div></section>
   <div class="tabs">
-    ${[['presupuesto', 'Presupuesto', 'wallet'], ['ministerios', 'Ministerios', 'grid'], ['usuarios', 'Usuarios', 'user'], ['general', 'General', 'settings'], ['importar', 'Importar historial', 'sheet']].map(([k, l, i]) => `<button class="tab ${tab === k ? 'active' : ''}" data-tab="${k}">${icon(i, 16)} ${l}</button>`).join('')}
+    ${[['presupuesto', 'Presupuesto', 'wallet'], ['ministerios', 'Ministerios', 'grid'], ['usuarios', 'Usuarios', 'user'], ['general', 'General', 'settings'], ['importar', 'Importar historial', 'sheet'], ['cambios', 'Historial de cambios', 'clock']].map(([k, l, i]) => `<button class="tab ${tab === k ? 'active' : ''}" data-tab="${k}">${icon(i, 16)} ${l}</button>`).join('')}
   </div>
   <div id="tab-body"></div>`;
   root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; render(root, ctx); }));
@@ -74,6 +75,7 @@ export function render(root, ctx) {
   }
 
   if (tab === 'importar') renderImportar(body, ctx);
+  if (tab === 'cambios') renderHistorial(body, ctx);
 
   if (tab === 'presupuesto') {
     const hoyMes = data.hoy.slice(0, 7);

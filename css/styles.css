@@ -1175,3 +1175,17 @@ body.is-login .guia-btn { display: none; }
    el modal de WhatsApp más ancho que el celular, con el texto y los botones cortados) */
 .modal-wrap { grid-template-columns: minmax(0, 1fr); }
 .modal .seg-sm { flex-wrap: wrap; max-width: 100%; }
+
+/* Historial de cambios */
+.hc-lista { display: flex; flex-direction: column; }
+.hc-item { border-top: 1px solid var(--line-2); padding: 10px 0; }
+.hc-item summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; cursor: pointer; list-style: none; }
+.hc-item summary::-webkit-details-marker { display: none; }
+.hc-ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); }
+.hc-main { font-size: 13.5px; min-width: 0; overflow-wrap: anywhere; }
+.hc-t { white-space: nowrap; font-size: 12px; }
+.hc-det { margin: 8px 0 2px 40px; padding: 0; list-style: none; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+.hc-det ul { margin: 3px 0 0; padding-left: 16px; font-size: 12.5px; }
+.hc-mas { display: flex; justify-content: center; margin-top: 10px; }
+.dz-quien .link-btn { font-size: 12px; margin-left: 4px; }
+@media (max-width: 640px) { .hc-item summary { grid-template-columns: auto minmax(0, 1fr); } .hc-t { grid-column: 2; } .hc-det { margin-left: 0; } }

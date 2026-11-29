@@ -317,6 +317,36 @@ Deno.serve(async (req) => {
     }
   }
 
+  // Historial de cambios: las filas "_cambios" no se cargan con los datos (teso_leer las omite); se consultan aparte
+  if (action === 'getCambios') {
+    try {
+      const { filas } = await leer();
+      const alm = crearAlmacen(filas);
+      const core = TesoCore.create({
+        store: alm.store, files: {}, today: hoy, now: () => new Date().toISOString(), uuid: () => crypto.randomUUID(), secret: SECRETO,
+        crypto: {
+          sha256Hex: (s) => createHash('sha256').update(String(s), 'utf8').digest('hex'),
+          hmacHex: (m, k) => createHmac('sha256', String(k)).update(String(m), 'utf8').digest('hex')
+        },
+        limites: crearLimites(alm.store)
+      });
+      const yo = core.handle('me', {}, body.token);
+      if (!yo.ok) return json(yo);
+      if (['admin', 'tesorero', 'pastor'].indexOf(yo.data.user.rol) < 0) return json({ ok: false, error: 'No tienes permiso para esta acción', code: 'FORBIDDEN' });
+      const p = body.payload || {};
+      const { data, error } = await supa.rpc('teso_cambios', {
+        limite: Math.min(Math.max(Number(p.limite) || 100, 1), 500),
+        registro: p.registro ? String(p.registro).slice(0, 64) : null,
+        antes_de: p.antesDe ? String(p.antesDe).slice(0, 40) : null
+      });
+      if (error) throw new Error(error.message);
+      return json({ ok: true, data: { cambios: data || [] } });
+    } catch (e) {
+      console.error(action, e && e.stack ? e.stack : e);
+      return json({ ok: false, error: 'No se pudo leer el historial de cambios. Intenta de nuevo en unos minutos.', code: 'ERR' });
+    }
+  }
+
   const t0 = Date.now(), marcas = [];
   const marca = (k) => marcas.push(`${k};dur=${Date.now() - t0}`);
   consultas++;

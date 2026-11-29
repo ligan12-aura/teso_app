@@ -6,6 +6,7 @@ import { editarMiembro, inactivoEnAnio } from './miembros.js';
 import { importarHistorialDiezmos } from './diezmosImportar.js';
 import { abrirReportesWsp } from './diezmosWsp.js';
 import { puntualidad, tarjetaPuntualidad, graficoPuntualidad } from './diezmosPuntualidad.js';
+import { verCambiosDe } from './historial.js';
 
 // Un diezmo cuenta para un hermano si lo dio él o su matrimonio
 export const esDeMiembro = (d, mid) => d.miembroId === mid || d.conyugeId === mid;
@@ -390,6 +391,12 @@ export function render(root, ctx) {
 }
 
 // ---------------- Diezmo de un hermano en un mes ----------------
+// quién registró el diezmo y quién lo modificó por última vez
+function quienDiezmo(data, d) {
+  const usr = Object.fromEntries((data.usuarios || []).map((u) => [u.id, u.nombre]));
+  const crea = d.refId ? 'Importado' : `Registrado por ${esc(usr[d.creadoPor] || 'otro usuario')}`;
+  return d.actualizadoPor ? `${crea} · editado por <b>${esc(usr[d.actualizadoPor] || 'otro usuario')}</b>${d.actualizadoEn ? ` el ${esc(new Date(d.actualizadoEn).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' }))}` : ''}` : crea;
+}
 const opcionesMedio = (data) => data.medios.map((x) => `<option ${x === 'Transferencia' ? 'selected' : ''}>${x}</option>`).join('');
 function etiquetaCaja(data, d) {
   const g = d.movGeneralId && data.movGenerales.find((x) => x.id === d.movGeneralId);
@@ -408,7 +415,7 @@ function diezmoDelMes(ctx, m, mes, { pareja = false } = {}) {
   return modal({
     title: `${esc(m.nombre)} · ${cap(mesLargo(mes))}`,
     body: `
-      ${regs.length ? `<ul class="diezmo-regs">${regs.map((d) => `<li><span>${d.fecha.slice(0, 7) !== mes ? `Entregado el ${fecha(d.fecha)}` : fecha(d.fecha)}${d.medio ? ` · ${esc(d.medio)}` : ''} ${etiquetaCaja(data, d)}${d.conyugeId ? `<br><small class="muted">💍 Matrimonio: ${esc(nombreDe[d.miembroId] || '')} y ${esc(nombreDe[d.conyugeId] || '')}</small>` : ''}${conyugePareja && !d.conyugeId ? `<br><small class="muted">Diezmo de ${esc(nombreDe[d.miembroId] || '')}</small>` : ''}${d.notas ? `<br><small class="muted">${esc(d.notas)}</small>` : ''}${esEspecial(d) ? ' <span class="tag tag-ambar">Especial</span>' : ''}</span><b>${money(d.monto)}</b>${d.archivoId ? `<button type="button" class="chip-btn" data-ver="${d.id}">${icon('receipt', 14)} Comprobante</button>` : ''}<button type="button" class="icon-btn sm" data-editar="${d.id}" title="Corregir" aria-label="Corregir">${icon('edit', 15)}</button><button type="button" class="icon-btn sm danger" data-borrar="${d.id}" title="Eliminar">${icon('trash', 15)}</button></li>`).join('')}</ul>
+      ${regs.length ? `<ul class="diezmo-regs">${regs.map((d) => `<li><span>${d.fecha.slice(0, 7) !== mes ? `Entregado el ${fecha(d.fecha)}` : fecha(d.fecha)}${d.medio ? ` · ${esc(d.medio)}` : ''} ${etiquetaCaja(data, d)}${d.conyugeId ? `<br><small class="muted">💍 Matrimonio: ${esc(nombreDe[d.miembroId] || '')} y ${esc(nombreDe[d.conyugeId] || '')}</small>` : ''}${conyugePareja && !d.conyugeId ? `<br><small class="muted">Diezmo de ${esc(nombreDe[d.miembroId] || '')}</small>` : ''}${d.notas ? `<br><small class="muted">${esc(d.notas)}</small>` : ''}${esEspecial(d) ? ' <span class="tag tag-ambar">Especial</span>' : ''}<br><small class="muted dz-quien">${quienDiezmo(data, d)} <button type="button" class="link-btn" data-hist="${d.id}">Historial</button></small></span><b>${money(d.monto)}</b>${d.archivoId ? `<button type="button" class="chip-btn" data-ver="${d.id}">${icon('receipt', 14)} Comprobante</button>` : ''}<button type="button" class="icon-btn sm" data-editar="${d.id}" title="Corregir" aria-label="Corregir">${icon('edit', 15)}</button><button type="button" class="icon-btn sm danger" data-borrar="${d.id}" title="Eliminar">${icon('trash', 15)}</button></li>`).join('')}</ul>
         <p class="muted small">Total del mes: <b>${money(regs.reduce((a, d) => a + d.monto, 0))}</b>. Puedes agregar otro diezmo abajo o corregir uno con ${icon('edit', 12)}.</p>` : '<p class="muted">Sin diezmos registrados este mes.</p>'}
       <div class="note" data-editando hidden>${icon('edit', 16)}<span>Corrigiendo el diezmo del <b data-ed-fecha></b>. <button type="button" class="link-btn" data-cancelar-ed>Cancelar corrección</button></span></div>
       <div class="form-row">
@@ -513,6 +520,10 @@ function diezmoDelMes(ctx, m, mes, { pareja = false } = {}) {
         btnGuardar.textContent = 'Registrar diezmo';
       };
       f.querySelector('[data-cancelar-ed]').addEventListener('click', salirEdicion);
+      f.querySelectorAll('[data-hist]').forEach((b) => b.addEventListener('click', () => {
+        const reg = regs.find((x) => x.id === b.dataset.hist);
+        if (reg) verCambiosDe(reg.id, `diezmo de ${cap(mesLargo(reg.mes || reg.fecha.slice(0, 7)))} · ${money(reg.monto)}`);
+      }));
       f.querySelectorAll('[data-editar]').forEach((b) => b.addEventListener('click', () => {
         const reg = regs.find((x) => x.id === b.dataset.editar);
         if (!reg) return;

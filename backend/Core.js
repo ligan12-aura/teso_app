@@ -18,30 +18,30 @@ var TesoCore = (function () {
   var TABLES = {
     Usuarios: ['id', 'nombre', 'usuario', 'rol', 'ministerioId', 'email', 'activo', 'debeCambiarPass', 'salt', 'hash', 'creadoEn', 'sesionDesde', 'grupoId', 'ministerioIds', 'email2'],
     Ministerios: ['id', 'nombre', 'color', 'icono', 'itemMensual', 'activo', 'creadoEn', 'presupuestoMensual', 'actividades', 'porMatrimonio'],
-    MovimientosGenerales: ['id', 'fecha', 'mes', 'tipo', 'categoria', 'descripcion', 'monto', 'medio', 'archivoId', 'ministerioId', 'origen', 'refId', 'creadoPor', 'creadoEn', 'actualizadoEn', 'grupo', 'actividadId'],
-    MovimientosMinisterios: ['id', 'ministerioId', 'fecha', 'mes', 'tipo', 'categoria', 'descripcion', 'monto', 'archivoId', 'origen', 'refId', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actividadId'],
+    MovimientosGenerales: ['id', 'fecha', 'mes', 'tipo', 'categoria', 'descripcion', 'monto', 'medio', 'archivoId', 'ministerioId', 'origen', 'refId', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'grupo', 'actividadId'],
+    MovimientosMinisterios: ['id', 'ministerioId', 'fecha', 'mes', 'tipo', 'categoria', 'descripcion', 'monto', 'archivoId', 'origen', 'refId', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'actividadId'],
     Rendiciones: ['id', 'ministerioId', 'mes', 'estado', 'comentarioLider', 'fechaEnvio', 'comentarioTesorero', 'fechaRevision', 'revisadoPor'],
     Transferencias: ['id', 'ministerioId', 'mes', 'monto', 'fecha', 'movGeneralId', 'movMinisterioId', 'creadoPor', 'creadoEn'],
     Config: ['id', 'valor'],
-    Miembros: ['id', 'nombre', 'estado', 'fechaNacimiento', 'celular', 'email', 'domicilio', 'notas', 'creadoEn', 'actualizadoEn', 'conyugeId', 'fechaBaja', 'habilitadoDiezmo', 'fechaIngreso', 'estadoCivil', 'trasladoA', 'rut', 'habilitadoDesde', 'terceraEdad', 'aniosInactivo'],
-    Diezmos: ['id', 'miembroId', 'fecha', 'mes', 'monto', 'medio', 'notas', 'creadoPor', 'creadoEn', 'actualizadoEn', 'movGeneralId', 'conyugeId', 'refId', 'archivoId', 'especial'],
+    Miembros: ['id', 'nombre', 'estado', 'fechaNacimiento', 'celular', 'email', 'domicilio', 'notas', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'conyugeId', 'fechaBaja', 'habilitadoDiezmo', 'fechaIngreso', 'estadoCivil', 'trasladoA', 'rut', 'habilitadoDesde', 'terceraEdad', 'aniosInactivo'],
+    Diezmos: ['id', 'miembroId', 'fecha', 'mes', 'monto', 'medio', 'notas', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'movGeneralId', 'conyugeId', 'refId', 'archivoId', 'especial'],
     // Listado propio de un ministerio (p. ej. jóvenes): pueden o no ser miembros de la iglesia
     // En un ministerio "por matrimonio" (p. ej. Familia) cada integrante es un matrimonio: miembroId2 / nombre2 = su cónyuge
-    Integrantes: ['id', 'ministerioId', 'nombre', 'celular', 'email', 'fechaNacimiento', 'miembroId', 'notas', 'activo', 'creadoEn', 'actualizadoEn', 'miembroId2', 'nombre2'],
+    Integrantes: ['id', 'ministerioId', 'nombre', 'celular', 'email', 'fechaNacimiento', 'miembroId', 'notas', 'activo', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'miembroId2', 'nombre2'],
     // Actividades con cuota de un ministerio (o de la tesorería general si ministerioId está vacío) y sus inscritos.
     // En las de la tesorería general los inscritos son miembros (miembroId); en las de un ministerio, integrantes.
-    Actividades: ['id', 'ministerioId', 'nombre', 'fecha', 'cuota', 'descripcion', 'estado', 'creadoPor', 'creadoEn', 'actualizadoEn'],
-    Inscripciones: ['id', 'actividadId', 'integranteId', 'pagoMonto', 'fechaPago', 'movId', 'creadoEn', 'actualizadoEn', 'miembroId'],
+    Actividades: ['id', 'ministerioId', 'nombre', 'fecha', 'cuota', 'descripcion', 'estado', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
+    Inscripciones: ['id', 'actividadId', 'integranteId', 'pagoMonto', 'fechaPago', 'movId', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'miembroId'],
     // Asistencia: una fila por reunión (culto, escuela dominical u otra actividad) con los presentes
     // en una sola celda: "m:<miembro>,i:<integrante>,v:<visita>"
-    Asistencias: ['id', 'fecha', 'actividad', 'notas', 'presentes', 'creadoPor', 'creadoEn', 'actualizadoEn'],
+    Asistencias: ['id', 'fecha', 'actividad', 'notas', 'presentes', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
     // Asistencia de las reuniones de un ministerio (p. ej. Jóvenes) con los integrantes de su listado
-    AsistenciasMinisterios: ['id', 'ministerioId', 'fecha', 'actividad', 'notas', 'presentes', 'creadoPor', 'creadoEn', 'actualizadoEn'],
-    Visitas: ['id', 'nombre', 'celular', 'notas', 'activo', 'creadoEn', 'actualizadoEn'],
+    AsistenciasMinisterios: ['id', 'ministerioId', 'fecha', 'actividad', 'notas', 'presentes', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
+    Visitas: ['id', 'nombre', 'celular', 'notas', 'activo', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
     // Discipulados en hogares: grupos por sector, sus personas (miembros enlazados, no miembros y visitas) y asistencias
-    GruposHogar: ['id', 'nombre', 'sector', 'encargado', 'dia', 'notas', 'activo', 'creadoEn', 'actualizadoEn', 'lideres'],
-    PersonasHogar: ['id', 'grupoId', 'tipo', 'miembroId', 'nombre', 'celular', 'notas', 'activo', 'creadoEn', 'actualizadoEn'],
-    AsistenciasHogar: ['id', 'grupoId', 'fecha', 'actividad', 'notas', 'presentes', 'creadoPor', 'creadoEn', 'actualizadoEn']
+    GruposHogar: ['id', 'nombre', 'sector', 'encargado', 'dia', 'notas', 'activo', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'lideres'],
+    PersonasHogar: ['id', 'grupoId', 'tipo', 'miembroId', 'nombre', 'celular', 'notas', 'activo', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
+    AsistenciasHogar: ['id', 'grupoId', 'fecha', 'actividad', 'notas', 'presentes', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor']
   };
   var NUMERIC = { monto: 1, itemMensual: 1, presupuestoMensual: 1, cuota: 1, pagoMonto: 1 };
   var BOOL = { activo: 1, debeCambiarPass: 1 };
@@ -225,9 +225,10 @@ var TesoCore = (function () {
       var r = cargar(t).porId[String(id)];
       return r ? copia(r) : null;
     }
-    function insert(t, row) { var r = normalize(t, row); store.insert(t, r); delete memo[t]; return r; }
+    function insert(t, row) { var r = normalize(t, row); anotar('crear', t, null, r); store.insert(t, r); delete memo[t]; return r; }
     function insertMany(t, rows) {
       var rs = rows.map(function (row) { return normalize(t, row); });
+      rs.forEach(function (r) { anotar('crear', t, null, r); });
       if (store.insertMany) store.insertMany(t, rs);
       else rs.forEach(function (r) { store.insert(t, r); });
       delete memo[t];
@@ -236,12 +237,84 @@ var TesoCore = (function () {
     function update(t, id, patch) {
       var cur = find(t, id);
       if (!cur) throw TesoError('Registro no encontrado');
-      var r = normalize(t, Object.assign({}, cur, patch, { id: cur.id }));
+      var extra = { id: cur.id };
+      // quién hizo la última modificación
+      if (registro && TABLES[t].indexOf('actualizadoPor') >= 0) extra.actualizadoPor = registro.usuarioId;
+      var r = normalize(t, Object.assign({}, cur, patch, extra));
+      anotar('editar', t, cur, r);
       store.update(t, cur.id, r);
       delete memo[t];
       return r;
     }
-    function remove(t, id) { store.remove(t, String(id)); delete memo[t]; }
+    function remove(t, id) {
+      var cur = find(t, id);
+      if (cur) anotar('borrar', t, cur, null);
+      store.remove(t, String(id)); delete memo[t];
+    }
+
+    // ---------------- Registro de cambios ----------------
+    // Cada acción que modifica datos deja una fila en la tabla interna "_cambios": quién, cuándo, qué acción
+    // y qué cambió (antes -> después). En Supabase esas filas no se cargan en cada consulta (ver teso_cambios).
+    var registro = null;
+    var NO_REGISTRAR = { id: 1, salt: 1, hash: 1, sesionDesde: 1, creadoEn: 1, creadoPor: 1, actualizadoEn: 1, actualizadoPor: 1 };
+    var CLAVES = ['nombre', 'descripcion', 'tipo', 'categoria', 'monto', 'mes', 'fecha', 'estado', 'miembroId', 'conyugeId', 'ministerioId', 'rol', 'valor'];
+    var MAX_DETALLE = 40;
+    function nombreDe(t, id) { var r = id && cargar(t).porId[String(id)]; return r ? r.nombre : ''; }
+    function valorLegible(k, v) {
+      if (v === undefined || v === null) v = '';
+      if ((k === 'miembroId' || k === 'conyugeId' || k === 'miembroId2') && v) v = nombreDe('Miembros', v) || v;
+      else if (k === 'ministerioId' && v) v = nombreDe('Ministerios', v) || v;
+      else if (k === 'grupoId' && v) v = nombreDe('GruposHogar', v) || v;
+      v = String(v);
+      return v.length > 80 ? v.slice(0, 79) + '\u2026' : v;
+    }
+    function etiquetaDe(t, r) {
+      if (t === 'Diezmos') {
+        var quien = nombreDe('Miembros', r.miembroId) + (r.conyugeId ? ' y ' + nombreDe('Miembros', r.conyugeId) : '');
+        return 'Diezmo de ' + (quien || '-') + (r.mes ? ' · ' + labelMes(r.mes) : '');
+      }
+      if (t === 'Rendiciones') return 'Rendición de ' + nombreDe('Ministerios', r.ministerioId) + ' · ' + labelMes(r.mes);
+      if (t === 'Transferencias') return 'Ítem de ' + nombreDe('Ministerios', r.ministerioId) + ' · ' + labelMes(r.mes);
+      if (t === 'Config') return 'Configuración: ' + r.id;
+      if (t === 'Inscripciones') return 'Inscripción en ' + nombreDe('Actividades', r.actividadId);
+      var e = r.nombre || r.descripcion || r.categoria || r.actividad || r.id;
+      if ((t === 'MovimientosGenerales' || t === 'MovimientosMinisterios') && r.fecha) e += ' · ' + r.fecha.split('-').reverse().join('-');
+      return String(e).slice(0, 120);
+    }
+    function anotar(op, t, antes, despues) {
+      if (!registro) return;
+      var r = despues || antes, campos = [];
+      if (op === 'editar') {
+        TABLES[t].forEach(function (k) {
+          if (!NO_REGISTRAR[k] && String(antes[k]) !== String(despues[k])) campos.push([k, valorLegible(k, antes[k]), valorLegible(k, despues[k])]);
+        });
+        if (t === 'Usuarios' && antes.hash !== despues.hash) campos.push(['contraseña', '***', '(cambiada)']);
+        if (!campos.length) return; // nada visible cambió (p. ej. solo la fecha de actualización)
+      } else {
+        CLAVES.forEach(function (k) {
+          if (TABLES[t].indexOf(k) >= 0 && r[k] !== '' && r[k] !== 0 && r[k] !== undefined) campos.push(op === 'crear' ? [k, '', valorLegible(k, r[k])] : [k, valorLegible(k, r[k]), '']);
+        });
+      }
+      registro.n++;
+      if (registro.detalle.length < MAX_DETALLE) registro.detalle.push({ tabla: t, id: String(r.id), op: op, etiqueta: etiquetaDe(t, r), campos: campos.slice(0, 15) });
+    }
+    function guardarRegistro(action) {
+      if (!registro || !registro.n) return;
+      store.insert('_cambios', {
+        id: uid(), t: env.now(), usuarioId: registro.usuarioId, usuario: registro.usuario, rol: registro.rol,
+        accion: action, n: registro.n, detalle: registro.detalle
+      });
+      // donde los registros sí se cargan (modo demo) se guardan solo los más recientes
+      var cs = store.read('_cambios');
+      if (cs.length > 600) cs.slice().sort(function (a, b) { return String(a.t).localeCompare(String(b.t)); }).slice(0, cs.length - 500).forEach(function (x) { store.remove('_cambios', x.id); });
+    }
+    function getCambios(user, p) {
+      var lista = store.read('_cambios');
+      if (p.registro) lista = lista.filter(function (x) { return (x.detalle || []).some(function (d) { return d.id === String(p.registro); }); });
+      if (p.antesDe) lista = lista.filter(function (x) { return String(x.t) < String(p.antesDe); });
+      var lim = Math.min(Math.max(Number(p.limite) || 100, 1), 500);
+      return { cambios: lista.slice().sort(function (a, b) { return String(b.t).localeCompare(String(a.t)); }).slice(0, lim) };
+    }
     function uid() { return String(env.uuid()).replace(/-/g, '').slice(0, 14); }
 
     // ---------------- Autenticación ----------------
@@ -2445,19 +2518,28 @@ var TesoCore = (function () {
       saveMinisterio: { fn: saveMinisterio, role: T, write: true },
       saveUsuario: { fn: saveUsuario, role: T, write: true },
       deleteUsuario: { fn: deleteUsuario, role: T, write: true },
-      saveConfig: { fn: saveConfig, role: T, write: true }
+      saveConfig: { fn: saveConfig, role: T, write: true },
+      // historial de modificaciones (en Supabase lo responde la función del servidor con teso_cambios)
+      getCambios: { fn: getCambios, role: T }
     };
 
     function handle(action, payload, token) {
       memo = {}; // cada consulta parte leyendo los datos actuales
+      registro = null;
       try {
         var a = ACTIONS[action];
         if (!a) throw TesoError('Acción desconocida: ' + action);
         var user = a.pub ? null : verifyToken(token);
         if (user && user.debeCambiarPass && !a.pending) throw TesoError('Debes cambiar tu contraseña antes de continuar', 'CHANGE_PASS');
         if (a.role && a.role.indexOf(user.rol) < 0) throw TesoError('No tienes permiso para esta acción', 'FORBIDDEN');
-        return { ok: true, data: a.fn(user, payload || {}) };
+        // las modificaciones quedan registradas con el usuario que las hizo
+        if (a.write && user) registro = { usuarioId: user.id, usuario: user.nombre, rol: user.rol, detalle: [], n: 0 };
+        var data = a.fn(user, payload || {});
+        guardarRegistro(action);
+        registro = null;
+        return { ok: true, data: data };
       } catch (e) {
+        registro = null;
         // Errores propios (TesoError, con código): se muestra el mensaje. Otros (Drive, Sheets, etc.):
         // se registran en el servidor y la página recibe un mensaje genérico sin detalles internos.
         if (!e || !e.code) {
