@@ -23,7 +23,7 @@ var TesoCore = (function () {
     Rendiciones: ['id', 'ministerioId', 'mes', 'estado', 'comentarioLider', 'fechaEnvio', 'comentarioTesorero', 'fechaRevision', 'revisadoPor'],
     Transferencias: ['id', 'ministerioId', 'mes', 'monto', 'fecha', 'movGeneralId', 'movMinisterioId', 'creadoPor', 'creadoEn'],
     Config: ['id', 'valor'],
-    Miembros: ['id', 'nombre', 'estado', 'fechaNacimiento', 'celular', 'email', 'domicilio', 'notas', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'conyugeId', 'fechaBaja', 'habilitadoDiezmo', 'fechaIngreso', 'estadoCivil', 'trasladoA', 'rut', 'habilitadoDesde', 'terceraEdad', 'aniosInactivo'],
+    Miembros: ['id', 'nombre', 'estado', 'fechaNacimiento', 'celular', 'email', 'domicilio', 'notas', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'conyugeId', 'fechaBaja', 'habilitadoDiezmo', 'fechaIngreso', 'estadoCivil', 'trasladoA', 'rut', 'habilitadoDesde', 'terceraEdad', 'aniosInactivo', 'celularPor', 'celularEn', 'celularRevisar'],
     Diezmos: ['id', 'miembroId', 'fecha', 'mes', 'monto', 'medio', 'notas', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'movGeneralId', 'conyugeId', 'refId', 'archivoId', 'especial'],
     // Listado propio de un ministerio (p. ej. jóvenes): pueden o no ser miembros de la iglesia
     // En un ministerio "por matrimonio" (p. ej. Familia) cada integrante es un matrimonio: miembroId2 / nombre2 = su cónyuge
@@ -142,15 +142,16 @@ var TesoCore = (function () {
     });
     return out;
   }
-  // Contraseñas nuevas: 'v2$' + 3000 vueltas de SHA-256 (más lento de adivinar).
-  // Las antiguas (200 vueltas, sin prefijo) se siguen aceptando y se actualizan al ingresar.
-  var PASS_VUELTAS = 3000;
+  // Contraseñas nuevas: 'v3$' + 12000 vueltas de SHA-256 (más lento de adivinar).
+  // Las anteriores ('v2$' con 3000 vueltas, o sin prefijo con 200) se siguen aceptando y se actualizan al ingresar.
+  var PASS_VUELTAS = 12000;
   var PASS_MIN = 8;
-  function hashPassword(pass, salt, sha256Hex) {
+  function vueltasHash(pass, salt, sha256Hex, n) {
     var h = salt + '|' + pass;
-    for (var i = 0; i < PASS_VUELTAS; i++) h = sha256Hex(h + salt);
-    return 'v2$' + h;
+    for (var i = 0; i < n; i++) h = sha256Hex(h + salt);
+    return h;
   }
+  function hashPassword(pass, salt, sha256Hex) { return 'v3$' + vueltasHash(pass, salt, sha256Hex, PASS_VUELTAS); }
   function hashLegado(pass, salt, sha256Hex) {
     var h = salt + '|' + pass;
     for (var i = 0; i < 200; i++) h = sha256Hex(h + salt);
@@ -158,7 +159,8 @@ var TesoCore = (function () {
   }
   function passwordOk(pass, u, sha256Hex) {
     var hash = String(u.hash || '');
-    var calc = hash.indexOf('v2$') === 0 ? hashPassword(pass, u.salt, sha256Hex) : hashLegado(pass, u.salt, sha256Hex);
+    var calc = hash.indexOf('v3$') === 0 ? hashPassword(pass, u.salt, sha256Hex)
+      : hash.indexOf('v2$') === 0 ? 'v2$' + vueltasHash(pass, u.salt, sha256Hex, 3000) : hashLegado(pass, u.salt, sha256Hex);
     return iguales(calc, hash);
   }
   // Comparación en tiempo constante (no revela cuántos caracteres coinciden)
@@ -241,6 +243,10 @@ var TesoCore = (function () {
       // quién hizo la última modificación
       if (registro && TABLES[t].indexOf('actualizadoPor') >= 0) extra.actualizadoPor = registro.usuarioId;
       var r = normalize(t, Object.assign({}, cur, patch, extra));
+      if (t === 'Miembros' && registro && String(cur.celular || '') !== String(r.celular || '')) {
+        r.celularPor = registro.usuarioId; r.celularEn = env.now();
+        r.celularRevisar = ADMIN.indexOf(registro.rol) >= 0 || !r.celular ? '' : 'si';
+      }
       anotar('editar', t, cur, r);
       store.update(t, cur.id, r);
       delete memo[t];
@@ -256,7 +262,7 @@ var TesoCore = (function () {
     // Cada acción que modifica datos deja una fila en la tabla interna "_cambios": quién, cuándo, qué acción
     // y qué cambió (antes -> después). En Supabase esas filas no se cargan en cada consulta (ver teso_cambios).
     var registro = null;
-    var NO_REGISTRAR = { id: 1, salt: 1, hash: 1, sesionDesde: 1, creadoEn: 1, creadoPor: 1, actualizadoEn: 1, actualizadoPor: 1 };
+    var NO_REGISTRAR = { id: 1, salt: 1, hash: 1, sesionDesde: 1, creadoEn: 1, creadoPor: 1, actualizadoEn: 1, actualizadoPor: 1, celularPor: 1, celularEn: 1, celularRevisar: 1 };
     var CLAVES = ['nombre', 'descripcion', 'tipo', 'categoria', 'monto', 'mes', 'fecha', 'estado', 'miembroId', 'conyugeId', 'ministerioId', 'rol', 'valor'];
     var MAX_DETALLE = 40, MAX_IDS = 3000;
     // Asistencia, visitas y discipulados: solo los ven quienes tienen acceso a Asistencia (no el tesorero)
@@ -321,6 +327,15 @@ var TesoCore = (function () {
       var cs = store.read('_cambios');
       if (cs.length > 600) cs.slice().sort(function (a, b) { return String(a.t).localeCompare(String(b.t)); }).slice(0, cs.length - 500).forEach(function (x) { store.remove('_cambios', x.id); });
     }
+    // tesorería confirma un celular que cambió otra persona (líder o secretaría): ya se le puede enviar el resumen
+    function confirmarCelular(user, p) {
+      var m = find('Miembros', p.id);
+      if (!m) throw TesoError('Miembro no encontrado');
+      if (m.celularRevisar !== 'si') return { id: m.id };
+      if (String(p.celular || '') !== String(m.celular || '')) throw TesoError('El celular de ' + m.nombre + ' cambió mientras lo revisabas: vuelve a abrir la lista.');
+      update('Miembros', m.id, { celularRevisar: '', actualizadoEn: env.now() });
+      return { id: m.id };
+    }
     function getCambios(user, p) {
       var lista = store.read('_cambios');
       if (p.registro) lista = lista.filter(function (x) { return (x.ids || []).indexOf(String(p.registro)) >= 0 || (x.detalle || []).some(function (d) { return d.id === String(p.registro); }); });
@@ -371,7 +386,9 @@ var TesoCore = (function () {
       var clave = 'login:' + usuario;
       exigirNoBloqueado(clave);
       var u = all('Usuarios').filter(function (x) { return x.usuario === usuario; })[0];
-      if (!u || !u.activo || !passwordOk(String(p.password || ''), u, env.crypto.sha256Hex)) {
+      // se calcula la clave aunque el usuario no exista: la demora no revela qué usuarios existen
+      var claveOk = passwordOk(String(p.password || ''), u || { hash: 'v3$-', salt: 'sin-usuario' }, env.crypto.sha256Hex);
+      if (!u || !u.activo || !claveOk) {
         registrarFallo(clave);
         throw TesoError('Usuario o contraseña incorrectos');
       }
@@ -379,7 +396,7 @@ var TesoCore = (function () {
       // Con el ingreso con Google activo, la contraseña queda solo como respaldo del administrador
       if (env.soloGoogle && u.rol !== 'admin') throw TesoError('Tu usuario ingresa con su cuenta de Google: usa el botón “Continuar con Google”.');
       // Contraseña con el formato antiguo: se guarda con el nuevo (más resistente)
-      if (String(u.hash).indexOf('v2$') !== 0) {
+      if (String(u.hash).indexOf('v3$') !== 0) {
         var salt = uid();
         u = update('Usuarios', u.id, { salt: salt, hash: hashPassword(String(p.password || ''), salt, env.crypto.sha256Hex) });
       }
@@ -935,11 +952,13 @@ var TesoCore = (function () {
       }
     }
 
+    var MIMES_ARCHIVO = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/gif', 'application/pdf'];
     function guardarArchivo(archivo, carpeta) {
       if (!archivo || !archivo.base64) return '';
       if (archivo.base64.length > MAX_ARCHIVO_B64) throw TesoError('El archivo es demasiado grande (máx. 8 MB)');
-      var mime = String(archivo.mime || '');
-      if (!/^image\//.test(mime) && mime !== 'application/pdf') throw TesoError('Solo se aceptan imágenes o PDF');
+      // solo tipos exactos (un tipo "image/…" inventado podría colar contenido al mostrarlo)
+      var mime = String(archivo.mime || '').toLowerCase().trim();
+      if (MIMES_ARCHIVO.indexOf(mime) < 0) throw TesoError('Solo se aceptan fotos (JPG, PNG, WEBP, HEIC) o PDF');
       return files.save({ nombre: String(archivo.nombre || 'boleta'), mime: mime, base64: archivo.base64, carpeta: carpeta });
     }
     function borrarArchivo(id) { if (id) { try { files.remove(id); } catch (e) { /* ignorar */ } } }
@@ -2534,6 +2553,7 @@ var TesoCore = (function () {
       saveUsuario: { fn: saveUsuario, role: T, write: true },
       deleteUsuario: { fn: deleteUsuario, role: T, write: true },
       saveConfig: { fn: saveConfig, role: T, write: true },
+      confirmarCelular: { fn: confirmarCelular, role: T, write: true },
       // historial de modificaciones (en Supabase lo responde la función del servidor con teso_cambios)
       getCambios: { fn: getCambios, role: T }
     };

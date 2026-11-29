@@ -126,7 +126,8 @@ function respaldoDiarioDesdeSupabase() {
     var cols = TesoCore.TABLES[t].length;
     var ultima = sh.getLastRow();
     if (ultima >= 2) sh.getRange(2, 1, ultima - 1, cols).clearContent();
-    var filas = (porTabla[t] || []).map(function (r) { return st.rowValues_(t, r); });
+    // las claves (hash y salt) no se copian a la planilla
+    var filas = (porTabla[t] || []).map(function (r) { if (t === 'Usuarios') { r = Object.assign({}, r, { hash: '', salt: '' }); } return st.rowValues_(t, r); });
     if (!filas.length) return;
     var falta = filas.length + 1 - sh.getMaxRows();
     if (falta > 0) sh.insertRowsAfter(sh.getMaxRows(), falta + 50);

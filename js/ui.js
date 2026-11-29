@@ -234,14 +234,18 @@ export async function verArchivo(id, titulo = 'Boleta') {
   try {
     let f = fileCache.get(id);
     if (!f) { f = await call('getArchivo', { id }); fileCache.set(id, f); }
-    const url = `data:${f.mime};base64,${f.base64}`;
+    // el archivo se arma como Blob con un tipo de la lista permitida (nunca se pega el tipo recibido en el HTML)
+    // (las boletas de ejemplo de la demo son SVG: dentro de <img> no ejecutan nada)
+    const tipo = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/gif', 'image/svg+xml', 'application/pdf'].includes(String(f.mime).toLowerCase()) ? String(f.mime).toLowerCase() : 'application/octet-stream';
+    const bytes = Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0));
+    const bUrl = URL.createObjectURL(new Blob([bytes], { type: tipo }));
     const body = wrap.querySelector('.lb-body');
-    if (f.mime === 'application/pdf') {
-      const blob = await (await fetch(url)).blob();
-      const bUrl = URL.createObjectURL(blob);
+    if (tipo === 'application/pdf') {
       body.innerHTML = `<iframe src="${bUrl}" title="PDF"></iframe><a class="btn btn-light" href="${bUrl}" target="_blank" rel="noopener">${icon('eye')} Abrir PDF</a>`;
+    } else if (tipo.startsWith('image/')) {
+      body.innerHTML = `<img src="${bUrl}" alt="${esc(titulo)}"><a class="btn btn-light" download="${esc(f.nombre)}" href="${bUrl}">${icon('download')} Descargar</a>`;
     } else {
-      body.innerHTML = `<img src="${url}" alt="${esc(titulo)}"><a class="btn btn-light" download="${esc(f.nombre)}" href="${url}">${icon('download')} Descargar</a>`;
+      body.innerHTML = `<p class="lb-err">Este comprobante no es una imagen ni un PDF.</p><a class="btn btn-light" download="${esc(f.nombre)}" href="${bUrl}">${icon('download')} Descargar</a>`;
     }
   } catch (e) {
     wrap.querySelector('.lb-body').innerHTML = `<p class="lb-err">${esc(e.message)}</p>`;

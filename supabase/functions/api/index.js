@@ -33,8 +33,10 @@ async function identidadMicrosoft(credential) {
   try {
     const { payload } = await jwtVerify(String(credential), MS_JWKS, { issuer: `https://login.microsoftonline.com/${MS_TENANT_PERSONAL}/v2.0`, audience: MS_CLIENT_ID });
     if (payload.tid !== MS_TENANT_PERSONAL) return null;
-    // en una cuenta personal, el correo de la cuenta (verificado por Microsoft) viene en email o preferred_username
-    const correo = String(payload.email || payload.preferred_username || '').toLowerCase();
+    // en una cuenta personal, preferred_username es el correo con que se ingresa a la cuenta (Microsoft lo verifica al
+    // crearla). "email" es un dato editable del perfil: solo se acepta si coincide con el de ingreso.
+    const correo = String(payload.preferred_username || '').toLowerCase();
+    if (payload.email && String(payload.email).toLowerCase() !== correo) return null;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return null;
     return { email: correo, nombre: String(payload.name || '') };
   } catch { return null; }
@@ -207,6 +209,7 @@ async function whatsapp(action, body) {
     const yo = core.handle('me', {}, body.token);
     if (!yo.ok) return yo;
     const u = yo.data.user;
+    if (u.debeCambiarPass) return { ok: false, error: 'Debes cambiar tu contraseña antes de continuar', code: 'CHANGE_PASS' };
     if (['admin', 'tesorero', 'pastor'].indexOf(u.rol) < 0) return { ok: false, error: 'No tienes permiso para esta acción', code: 'FORBIDDEN' };
     const p = body.payload || {};
     // respuestas recibidas (las más recientes primero) y marcarlas como leídas
@@ -246,6 +249,11 @@ async function whatsapp(action, body) {
     if (!mb || !clave) return { ok: false, error: 'Miembro no encontrado', code: 'ERR' };
     const numero = numeroWsp(mb.celular);
     if (!numero) return { ok: false, error: `${mb.nombre} no tiene un celular válido en su ficha.`, code: 'ERR' };
+    // un celular cambiado por alguien que no es de tesorería se confirma antes de enviarle sus diezmos
+    if (mb.celularRevisar === 'si') return { ok: false, error: `El celular de ${mb.nombre} fue cambiado por otra persona: confírmalo en la lista antes de enviar.`, code: 'ERR' };
+    // tope de envíos por minuto (protege el número de la iglesia ante un uso indebido)
+    const haceUnMinuto = new Date(Date.now() - 60000).toISOString();
+    if (intento === 1 && alm.store.read('_wsp').filter((x) => String(x.t || '') > haceUnMinuto).length >= 30) return { ok: false, error: 'Se enviaron muchos mensajes en el último minuto. Espera un momento y sigue.', code: 'ERR' };
     const params = (Array.isArray(p.parametros) ? p.parametros : []).slice(0, 10).map(datoPlantilla);
     if (intento === 1) {
       // el mensaje se envía una sola vez; si al registrar el envío otra consulta guardó antes, solo se repite el registro
@@ -274,25 +282,44 @@ async function whatsapp(action, body) {
   return { ok: false, error: 'El sistema está ocupado en este momento. Espera unos segundos e intenta de nuevo.', code: 'OCUPADO' };
 }
 
+const MIMES_OK = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/gif', 'application/pdf'];
 async function descargar(info) {
   const { data, error } = await supa.storage.from(BUCKET).download(info.ruta);
   if (error || !data) throw new Error('No se pudo leer el comprobante');
-  return { nombre: info.nombre, mime: info.mime || data.type, base64: bytesABase64(new Uint8Array(await data.arrayBuffer())) };
+  // el tipo guardado se entrega solo si es uno de los permitidos (los antiguos con otro tipo se descargan como archivo)
+  const mime = MIMES_OK.includes(String(info.mime || '').toLowerCase()) ? String(info.mime).toLowerCase() : 'application/octet-stream';
+  return { nombre: info.nombre, mime, base64: bytesABase64(new Uint8Array(await data.arrayBuffer())) };
 }
+
+// comparación en tiempo constante (no revela cuántos caracteres coinciden)
+function igualSeguro(a, b) {
+  const x = Buffer.from(String(a ?? ''), 'utf8'), y = Buffer.from(String(b ?? ''), 'utf8');
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+const MAX_SOLICITUD = 12 * 1024 * 1024; // un comprobante de 8 MB en base64 más los datos
+// acciones cuyo resultado no se guarda para repeticiones (entregan una sesión o la cambian)
+const SIN_REPETICION = { login: 1, loginGoogle: 1, loginMicrosoft: 1, cambiarPassword: 1, cerrarSesiones: 1 };
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+  // B6: sin la clave para firmar las sesiones (o muy corta) el servidor no atiende
+  if (!SECRETO || SECRETO.length < 24) {
+    console.error('falta TESO_SECRET (o es muy corta): el servidor no atiende');
+    return json({ ok: false, error: 'El servidor no está configurado. Avisa al administrador.', code: 'ERR' }, 503);
+  }
   if (req.method === 'GET') {
     // Meta comprueba el aviso de entrega con la clave WSP_VERIFICAR
     const u = new URL(req.url);
     if (u.searchParams.get('hub.mode') === 'subscribe') {
-      return WSP_VERIFICAR && u.searchParams.get('hub.verify_token') === WSP_VERIFICAR
+      return WSP_VERIFICAR && igualSeguro(u.searchParams.get('hub.verify_token'), WSP_VERIFICAR)
         ? new Response(u.searchParams.get('hub.challenge') || '', { headers: { 'Content-Type': 'text/plain' } })
         : new Response('Clave incorrecta', { status: 403 });
     }
     return json({ ok: true, data: 'API de Tesorería El Redentor activa' });
   }
+  if (Number(req.headers.get('content-length') || 0) > MAX_SOLICITUD) return json({ ok: false, error: 'La solicitud es demasiado grande (máx. 8 MB por comprobante).', code: 'ERR' }, 413);
   const texto = await req.text();
+  if (texto.length > MAX_SOLICITUD) return json({ ok: false, error: 'La solicitud es demasiado grande (máx. 8 MB por comprobante).', code: 'ERR' }, 413);
   const firmaMeta = req.headers.get('x-hub-signature-256');
   if (firmaMeta) {
     try { await avisoMeta(texto, firmaMeta); } catch (e) { console.error('aviso de WhatsApp', e && e.stack ? e.stack : e); }
@@ -304,7 +331,8 @@ Deno.serve(async (req) => {
   // identificador de la solicitud (lo manda la página): si una escritura se repite con el mismo id
   // (p. ej. tras un corte por demora), no se vuelve a aplicar
   const escribe = coreInfo.isWrite(action);
-  const idSol = escribe && /^[A-Za-z0-9-]{8,64}$/.test(String(body.idSolicitud || '')) ? String(body.idSolicitud) : '';
+  const idSol = escribe && !SIN_REPETICION[action] && /^[A-Za-z0-9-]{8,64}$/.test(String(body.idSolicitud || '')) ? String(body.idSolicitud) : '';
+  const uidToken = String(body.token || '').split('.')[0].slice(0, 40);
   const cred = body.payload && body.payload.credential;
   const idg = action === 'loginGoogle' ? await identidadGoogle(cred) : action === 'loginMicrosoft' ? await identidadMicrosoft(cred) : null;
   if (action === 'loginGoogle' && !idg) return json({ ok: false, error: 'No se pudo verificar tu cuenta de Google. Intenta de nuevo.', code: 'ERR' });
@@ -362,10 +390,6 @@ Deno.serve(async (req) => {
       const { version, version_limites: versionLimites, filas } = await leer();
       marca('lectura' + intento);
       const alm = crearAlmacen(filas);
-      if (idSol) {
-        const previa = alm.store.read('_solicitudes').find((x) => x.id === idSol);
-        if (previa) return json({ ok: true, data: previa.resultado ?? {}, repetida: true }, 200, cabeceras());
-      }
       const arch = crearArchivos(alm.store, () => crypto.randomUUID());
       const core = TesoCore.create({
         store: alm.store,
@@ -384,6 +408,16 @@ Deno.serve(async (req) => {
         identidadGoogle: idg,
         extra: SHEET_URL ? { sheetUrl: SHEET_URL } : {}
       });
+      if (idSol) {
+        // repetición de una escritura ya aplicada: solo para el mismo usuario (sesión válida) y la misma acción
+        const previa = alm.store.read('_solicitudes').find((x) => x.id === idSol);
+        if (previa) {
+          const yo = core.handle('me', {}, body.token);
+          if (!yo.ok) return json(yo, 200, cabeceras());
+          if (previa.uid !== yo.data.user.id || previa.accion !== action) return json({ ok: false, error: 'Solicitud inválida', code: 'ERR' }, 200, cabeceras());
+          return json({ ok: true, data: previa.resultado ?? {}, repetida: true }, 200, cabeceras());
+        }
+      }
       let r = core.handle(action, body.payload || {}, body.token);
       marca('logica');
       if (!r.ok) {
@@ -398,7 +432,7 @@ Deno.serve(async (req) => {
         const ahora = Date.now();
         alm.store.read('_solicitudes').filter((x) => !(x.t > ahora - 2 * 864e5)).forEach((x) => alm.store.remove('_solicitudes', x.id));
         const txt = JSON.stringify(r.data ?? null);
-        alm.store.insert('_solicitudes', { id: idSol, t: ahora, resultado: txt.length < 20000 ? r.data ?? null : null });
+        alm.store.insert('_solicitudes', { id: idSol, t: ahora, uid: uidToken, accion: action, resultado: txt.length < 20000 ? r.data ?? null : null });
       }
       const subidos = [];
       try {

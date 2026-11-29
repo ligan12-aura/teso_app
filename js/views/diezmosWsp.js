@@ -114,7 +114,7 @@ export function filasReporte(data, anio) {
       id: ids.join('+'),
       nombre: personas.map((p) => p.nombre).join(' y '),
       saludo: personas.map((p) => p.nombre.split(' ')[0]).join(' y '),
-      personas: personas.map((p) => ({ id: p.id, nombre: p.nombre, celular: p.celular || '', numero: numeroWsp(p.celular) })),
+      personas: personas.map((p) => ({ id: p.id, nombre: p.nombre, celular: p.celular || '', numero: numeroWsp(p.celular), revisar: p.celularRevisar === 'si', celPor: p.celularPor || '', celEn: p.celularEn || '' })),
       meses, total: meses.reduce((a, v) => a + v, 0), especiales: esp, matrimonio: !!pareja, desde
     });
   });
@@ -254,8 +254,20 @@ export function categoriaFila(f, anio, mesesPeriodo, hoy) {
   return conEnFila === 0 ? 'sin' : conEnFila / evalFila >= 0.8 ? 'constante' : 'irregular';
 }
 
+// número al que se enviará (a la vista) y si alguien lo cambió hace poco
+const DIAS_RECIENTE = 30;
+function quienCelDe(data) {
+  const usr = Object.fromEntries((data.usuarios || []).map((u) => [u.id, u.nombre]));
+  return (p) => `${p.celPor ? esc(usr[p.celPor] || 'otro usuario') : 'otra persona'}${p.celEn ? ` el ${esc(new Date(p.celEn).toLocaleDateString('es-CL'))}` : ''}`;
+}
 export function abrirReportesWsp(ctx, anioInicial) {
   const { data } = ctx;
+  const quienCel = quienCelDe(data);
+  const destinosHtml = (x) => {
+    const lim = new Date(Date.now() - DIAS_RECIENTE * 864e5).toISOString();
+    const partes = x.personas.filter((p) => p.numero).map((p) => `${x.personas.length > 1 ? `${esc(p.nombre.split(' ')[0])}: ` : ''}+${esc(p.numero)}${p.revisar ? ` <span class="wsp-cel-aviso">cambiado por ${quienCel(p)}, sin confirmar</span>` : p.celEn && p.celEn > lim ? ` <span class="wsp-cel-aviso">cambiado hace poco por ${quienCel(p)}</span>` : ''}`);
+    return partes.length ? `<small class="wsp-destino">${icon('send', 11)} ${partes.join(' · ')}</small>` : '';
+  };
   const hoyY = +data.hoy.slice(0, 4);
   const anios = [...new Set([hoyY, anioInicial, ...data.diezmos.map((d) => +(d.mes || d.fecha).slice(0, 4))])].filter(Boolean).sort((a, b) => b - a);
   let anio = anioInicial || hoyY;
@@ -344,10 +356,12 @@ export function abrirReportesWsp(ctx, anioInicial) {
         });
         lista.innerHTML = vis.length ? vis.map((x) => `<li>
           ${srv.activo ? `<input type="checkbox" class="wsp-sel" data-sel="${esc(x.id)}" ${sel.has(x.id) ? 'checked' : ''} ${conCel(x) ? '' : 'disabled'} aria-label="Seleccionar a ${esc(x.nombre)}">` : ''}
-          <div class="wsp-quien"><b>${x.matrimonio ? '💍 ' : ''}${esc(x.nombre)}</b><small class="muted">${(() => { const pf = periodoFila(x, anio, mesesPeriodo, data.hoy); const c = catDe.get(x.id); return `${c ? `<span class="wsp-cat ${c}">${ETIQUETA_CAT[c]}</span> ` : ''}${money(pf.total)}${x.especiales ? ` · especiales ${money(x.especiales)}` : ''} · ${pf.conEnFila} de ${pf.evalFila} mes${pf.evalFila === 1 ? '' : 'es'} con diezmo${pf.adelantados.length ? ' · más adelantado' : ''}`; })()}</small></div>
+          <div class="wsp-quien"><b>${x.matrimonio ? '💍 ' : ''}${esc(x.nombre)}</b>${destinosHtml(x)}<small class="muted">${(() => { const pf = periodoFila(x, anio, mesesPeriodo, data.hoy); const c = catDe.get(x.id); return `${c ? `<span class="wsp-cat ${c}">${ETIQUETA_CAT[c]}</span> ` : ''}${money(pf.total)}${x.especiales ? ` · especiales ${money(x.especiales)}` : ''} · ${pf.conEnFila} de ${pf.evalFila} mes${pf.evalFila === 1 ? '' : 'es'} con diezmo${pf.adelantados.length ? ' · más adelantado' : ''}`; })()}</small></div>
           <div class="wsp-acciones">
             <button type="button" class="link-btn" data-ver="${esc(x.id)}">${icon('eye', 14)} Ver</button>
-            ${x.personas.map((p) => p.numero
+            ${x.personas.map((p) => p.numero && p.revisar && srv.activo
+              ? `<button type="button" class="link-btn falta" data-confirmar-cel="${p.id}" data-fila="${esc(x.id)}" title="Confirma que el número es del hermano antes de enviarle sus diezmos">${icon('alert', 13)} Confirmar celular${x.personas.length > 1 ? ` de ${esc(p.nombre.split(' ')[0])}` : ''}</button>`
+              : p.numero
               ? `${estadoEnvio(x.id + ':' + p.id)}<button type="button" class="btn btn-sm ${env[x.id + ':' + p.id] ? 'btn-ghost' : 'btn-soft-green'}" data-enviar="${esc(x.id)}" data-persona="${p.id}" title="${esc(p.celular)}">${env[x.id + ':' + p.id] ? `${icon('check', 14)} Enviado` : `${icon('send', 14)} ${(srv.estados[x.id + ':' + p.id] || {}).estado === 'failed' ? 'Reintentar' : 'Enviar'}`}${x.personas.length > 1 ? ` a ${esc(p.nombre.split(' ')[0])}` : ''}</button>`
               : `<button type="button" class="link-btn falta" data-ficha="${p.id}" title="${p.celular ? 'El celular no tiene un formato válido' : 'Sin celular en su ficha'}">${icon('alert', 13)} ${p.celular ? 'Revisar' : 'Agregar'} celular${x.personas.length > 1 ? ` de ${esc(p.nombre.split(' ')[0])}` : ''}</button>`).join('')}
           </div></li>`).join('') : `<li class="muted">${filas.length ? 'Nadie coincide con la búsqueda' : 'No hay hermanos habilitados con diezmos en este año'}</li>`;
@@ -376,6 +390,18 @@ export function abrirReportesWsp(ctx, anioInicial) {
           marcarEnviado(x.id + ':' + p.id);
           pintar();
         }));
+        lista.querySelectorAll('[data-confirmar-cel]').forEach((b) => b.addEventListener('click', async () => {
+          const x = filaDe(b.dataset.fila);
+          const p = x.personas.find((y) => y.id === b.dataset.confirmarCel);
+          if (!confirm(`${p.nombre}: el celular +${p.numero} lo cambió ${quienCel(p)}. ¿Confirmas que es su número? Recién entonces se le podrá enviar el resumen.`)) return;
+          try {
+            await call('confirmarCelular', { id: p.id, celular: p.celular });
+            p.revisar = false;
+            const m = data.miembros.find((y) => y.id === p.id); if (m) m.celularRevisar = '';
+            toast('Celular confirmado');
+          } catch (er) { toast(er.message, 'err'); }
+          pintar();
+        }));
         lista.querySelectorAll('[data-ficha]').forEach((b) => b.addEventListener('click', () => {
           const m = data.miembros.find((y) => y.id === b.dataset.ficha);
           close(null);
@@ -386,7 +412,7 @@ export function abrirReportesWsp(ctx, anioInicial) {
       async function enviarGrupo(b, filas) {
         const env = enviados();
         const todos = [];
-        filas.filter((x) => sel.has(x.id)).forEach((x) => x.personas.forEach((p) => { if (p.numero) todos.push({ x, p }); }));
+        filas.filter((x) => sel.has(x.id)).forEach((x) => x.personas.forEach((p) => { if (p.numero && !p.revisar) todos.push({ x, p }); }));
         const pend = todos.filter(({ x, p }) => !env[x.id + ':' + p.id]);
         const ya = todos.length - pend.length;
         if (!pend.length) return toast(ya ? 'Todos los seleccionados ya recibieron el resumen' : 'No hay celulares para enviar');
