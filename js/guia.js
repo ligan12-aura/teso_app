@@ -87,6 +87,14 @@ const PAGINAS = {
     { en: 'b:Reportes por WhatsApp', titulo: 'Reportes por WhatsApp', texto: 'Envía a cada hermano el resumen personal de sus diezmos del año. Puedes filtrar por constantes, irregulares o los que no diezman, editar el mensaje y ver cuáles ya se enviaron.' },
     { en: 't:Diezmos por hermano', titulo: 'Diezmos por hermano', texto: 'Una fila por hermano y una columna por mes. Toca una celda para registrar o corregir su diezmo de ese mes.' },
   ],
+  protemplo: [
+    { en: '.page-head', titulo: 'Ofrenda pro templo', texto: 'Control de los hermanos que se comprometieron a ofrendar un monto cada mes para pagar el préstamo de la ampliación del templo. Elige el mes arriba.' },
+    { en: 'b:Nuevo comprometido', titulo: 'Agregar comprometidos', texto: 'Registra al hermano (o al matrimonio), el monto mensual y desde qué mes se comprometió. Tocando su nombre en la tabla lo editas o lo marcas como terminado.' },
+    { en: 'b:Registrar aportes', titulo: 'Registrar aportes', texto: 'Anota de una vez lo que entregó cada comprometido en el mes. Con «Sumar a la caja» entra como ingreso «Ofrenda pro-templo» en Tesorería.' },
+    { en: '.kpis', titulo: 'Cifras', texto: 'Comprometidos y compromiso mensual, lo recaudado en el mes y en el año, y cuánto de la cuota del préstamo cubren los compromisos.' },
+    { en: 'b:Préstamo', titulo: 'Préstamo', texto: 'Guarda el monto del préstamo, la cuota mensual y la cantidad de cuotas. Las cuotas pagadas se cuentan con los gastos «Cuota préstamo templo» de Tesorería.' },
+    { en: 't:Comprometidos', titulo: 'Mes a mes por hermano', texto: 'Verde = completo, ámbar = parcial, rojo = mes vencido sin aporte. Toca una celda para registrar o corregir el aporte de ese mes.' },
+  ],
   miembros: [
     { en: 'b:Nuevo miembro', titulo: 'Agregar', texto: '«Nuevo miembro» abre una ficha en blanco; «Importar listado» carga muchos de una vez desde la planilla.' },
     { en: '.kpis', titulo: 'Resumen', texto: 'Miembros, activos, inactivos y cuántas fichas están completas.' },

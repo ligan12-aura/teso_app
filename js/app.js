@@ -13,6 +13,7 @@ import * as Rendiciones from './views/rendiciones.js';
 import * as Admin from './views/admin.js';
 import * as Perfil from './views/perfil.js';
 import * as Diezmos from './views/diezmos.js';
+import * as ProTemplo from './views/protemplo.js';
 import * as Miembros from './views/miembros.js';
 import * as Asistencia from './views/asistencia.js';
 import { descargarPlanillaGeneral } from './planillaDescarga.js';
@@ -28,6 +29,7 @@ const NAV = {
     { path: 'ministerios', label: 'Ministerios', icon: 'grid', mas: true },
     { path: 'rendiciones', label: 'Rendiciones', icon: 'checkCircle' },
     { path: 'diezmos', label: 'Diezmos', icon: 'heart' },
+    { path: 'protemplo', label: 'Pro templo', short: 'Templo', icon: 'church', mas: true },
     { path: 'miembros', label: 'Miembros', icon: 'users', mas: true },
     { path: 'asistencia', label: 'Asistencia', icon: 'calendar', mas: true },
     { path: 'admin', label: 'Configuración', short: 'Ajustes', icon: 'settings', mas: true }
@@ -60,6 +62,7 @@ const ROUTES = {
   ministerio: { view: Ministerio, roles: ADM },
   rendiciones: { view: Rendiciones, roles: ADM },
   diezmos: { view: Diezmos, roles: ADM },
+  protemplo: { view: ProTemplo, roles: ADM },
   miembros: { view: Miembros, roles: [...ADM, 'secretaria'] },
   asistencia: { view: Asistencia, roles: ['admin', 'pastor', 'secretaria', 'discipulado'] },
   admin: { view: Admin, roles: ADM },

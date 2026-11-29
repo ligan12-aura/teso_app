@@ -41,7 +41,11 @@ var TesoCore = (function () {
     // Discipulados en hogares: grupos por sector, sus personas (miembros enlazados, no miembros y visitas) y asistencias
     GruposHogar: ['id', 'nombre', 'sector', 'encargado', 'dia', 'notas', 'activo', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'lideres'],
     PersonasHogar: ['id', 'grupoId', 'tipo', 'miembroId', 'nombre', 'celular', 'notas', 'activo', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
-    AsistenciasHogar: ['id', 'grupoId', 'fecha', 'actividad', 'notas', 'presentes', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor']
+    AsistenciasHogar: ['id', 'grupoId', 'fecha', 'actividad', 'notas', 'presentes', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
+    // Ofrenda pro templo: hermanos que se comprometieron a ofrendar un monto mensual (para pagar el préstamo de la
+    // ampliación del templo) y lo que entrega cada uno, mes a mes. activo: true = vigente (false = terminó su compromiso)
+    CompromisosTemplo: ['id', 'miembroId', 'conyugeId', 'monto', 'desde', 'hasta', 'notas', 'activo', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
+    AportesTemplo: ['id', 'compromisoId', 'miembroId', 'conyugeId', 'mes', 'fecha', 'monto', 'medio', 'notas', 'movGeneralId', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor']
   };
   var NUMERIC = { monto: 1, itemMensual: 1, presupuestoMensual: 1, cuota: 1, pagoMonto: 1 };
   var BOOL = { activo: 1, debeCambiarPass: 1 };
@@ -51,7 +55,7 @@ var TesoCore = (function () {
     gasto: [
       ['Personal y remuneraciones', ['Sueldo pastoral', 'Imposiciones y previsión', 'Asignación familiar', 'Fondo de indemnización', 'Guardatemplo', 'Aguinaldos y bonos']],
       ['Servicios básicos', ['Luz', 'Agua', 'Gas', 'Internet y teléfono']],
-      ['Templo y mantención', ['Arriendo', 'Aseo y limpieza', 'Mantención templo', 'Equipamiento y mobiliario', 'Contribuciones']],
+      ['Templo y mantención', ['Arriendo', 'Aseo y limpieza', 'Mantención templo', 'Equipamiento y mobiliario', 'Contribuciones', 'Cuota préstamo templo']],
       ['Vehículo', ['Mantención vehículo', 'Combustible', 'Seguro y permisos vehículo']],
       ['Aportes y cooperación', ['Aportes a la denominación', 'Aportes a instituciones']],
       ['Ministerios y educación', ['Asignación ministerios', 'Escuela dominical', 'Misiones']],
@@ -512,6 +516,8 @@ var TesoCore = (function () {
         base.transferencias = all('Transferencias');
         base.miembros = all('Miembros');
         base.diezmos = all('Diezmos');
+        base.compromisosTemplo = all('CompromisosTemplo');
+        base.aportesTemplo = all('AportesTemplo');
         base.integrantes = vistaIntegrantes(all('Integrantes'));
         base.actividades = all('Actividades');
         base.inscripciones = all('Inscripciones');
@@ -1571,6 +1577,7 @@ var TesoCore = (function () {
       if (mov.origen === 'transferencia') throw TesoError('Este movimiento es la transferencia de un ítem; anúlalo desde el detalle del ministerio (botón Anular en el panel de rendición).');
       if (mov.origen === 'diezmo') throw TesoError('Este ingreso corresponde a un diezmo registrado por hermano; corrígelo o elimínalo en el apartado Diezmos.');
       if (mov.origen === 'cuota') throw TesoError('Este ingreso es el pago de una cuota: anúlalo desde la actividad (Tesorería → Actividades).');
+      if (mov.origen === 'protemplo') throw TesoError('Este ingreso es el aporte de un hermano comprometido con la ofrenda pro templo: corrígelo o elimínalo en el apartado Pro templo.');
       return mov;
     }
     function diezmosDeMov(movId) {
@@ -2292,6 +2299,125 @@ var TesoCore = (function () {
       return { id: p.id };
     }
 
+    // ---------------- Ofrenda pro templo ----------------
+    // Compromiso: un hermano (o matrimonio) ofrenda un monto mensual desde un mes (y hasta otro, si terminó).
+    // Aporte: lo que entregó para un mes; con "Sumar a la caja" entra como ingreso "Ofrenda pro-templo" en la tesorería.
+    var CAT_TEMPLO = 'Ofrenda pro-templo';
+    function datosCompromiso(p) {
+      var mb = find('Miembros', p.miembroId);
+      if (!mb) throw TesoError('Elige al hermano');
+      var cy = p.conyugeId ? find('Miembros', p.conyugeId) : null;
+      if (p.conyugeId && !cy) throw TesoError('Cónyuge no encontrado');
+      if (cy && cy.id === mb.id) throw TesoError('El cónyuge debe ser otra persona');
+      var monto = Math.round(Number(p.monto));
+      if (!(monto > 0)) throw TesoError('Indica el monto mensual comprometido');
+      if (monto > MAX_MONTO) throw TesoError('El monto es demasiado grande');
+      var desde = String(p.desde || '').trim();
+      if (!isMonth(desde) || desde < '2000-01') throw TesoError('Indica desde qué mes se comprometió');
+      var hasta = String(p.hasta || '').trim();
+      var vigente = !(p.activo === false || p.activo === '');
+      // un compromiso terminado sin mes de término termina este mes
+      if (!vigente && !hasta) hasta = env.today().slice(0, 7) < desde ? desde : env.today().slice(0, 7);
+      if (hasta && (!isMonth(hasta) || hasta < desde)) throw TesoError('El mes de término debe ser igual o posterior al de inicio');
+      return { miembroId: mb.id, conyugeId: cy ? cy.id : '', monto: monto, desde: desde, hasta: hasta, notas: String(p.notas || '').trim().slice(0, 300), activo: vigente };
+    }
+    function saveCompromiso(user, p) {
+      var d = datosCompromiso(p);
+      var otro = all('CompromisosTemplo').filter(function (c) {
+        return c.id !== String(p.id || '') && toBool(c.activo) && (c.miembroId === d.miembroId || c.conyugeId === d.miembroId || (d.conyugeId && (c.miembroId === d.conyugeId || c.conyugeId === d.conyugeId)));
+      })[0];
+      if (otro && d.activo) throw TesoError('Ese hermano ya tiene un compromiso activo: edítalo en vez de crear otro.');
+      var now = env.now();
+      if (p.id) {
+        if (!find('CompromisosTemplo', p.id)) throw TesoError('Compromiso no encontrado');
+        // los aportes ya registrados quedan con las personas del compromiso
+        all('AportesTemplo').filter(function (a) { return a.compromisoId === String(p.id); }).forEach(function (a) {
+          if (a.miembroId !== d.miembroId || a.conyugeId !== d.conyugeId) update('AportesTemplo', a.id, { miembroId: d.miembroId, conyugeId: d.conyugeId, actualizadoEn: now });
+        });
+        return update('CompromisosTemplo', p.id, Object.assign(d, { actualizadoEn: now }));
+      }
+      return insert('CompromisosTemplo', Object.assign(d, { id: uid(), creadoPor: user.id, creadoEn: now, actualizadoEn: now }));
+    }
+    function deleteCompromiso(user, p) {
+      var c = find('CompromisosTemplo', p.id);
+      if (!c) throw TesoError('Compromiso no encontrado');
+      if (all('AportesTemplo').some(function (a) { return a.compromisoId === c.id; })) throw TesoError('Tiene aportes registrados: en vez de eliminarlo, márcalo como terminado (así se conserva lo que entregó).');
+      remove('CompromisosTemplo', c.id);
+      return { id: c.id };
+    }
+    function descTemplo(a) {
+      var quien = nombreDe('Miembros', a.miembroId) + (a.conyugeId ? ' y ' + nombreDe('Miembros', a.conyugeId) : '');
+      return 'Compromiso pro templo · ' + quien + ' · ' + labelMes(a.mes);
+    }
+    function datosAporte(p, c) {
+      var monto = Math.round(Number(p.monto));
+      if (!(monto > 0)) throw TesoError('El monto debe ser mayor a 0');
+      if (monto > MAX_MONTO) throw TesoError('El monto es demasiado grande');
+      if (!isDate(p.fecha) || p.fecha > env.today() || p.fecha < '2000-01-01') throw TesoError('Fecha de entrega inválida');
+      var mes = String(p.mes || p.fecha.slice(0, 7));
+      if (!isMonth(mes) || mes < '2000-01' || mes > sumarMeses(env.today().slice(0, 7), 12)) throw TesoError('Mes del aporte inválido');
+      return { compromisoId: c.id, miembroId: c.miembroId, conyugeId: c.conyugeId || '', mes: mes, fecha: p.fecha, monto: monto, medio: String(p.medio || '').trim().slice(0, 30), notas: String(p.notas || '').trim().slice(0, 200) };
+    }
+    function ingresoTemplo(user, a, aporteId) {
+      var now = env.now();
+      return insert('MovimientosGenerales', {
+        id: uid(), fecha: a.fecha, mes: a.fecha.slice(0, 7), tipo: 'ingreso', categoria: CAT_TEMPLO, grupo: grupoDe('ingreso', CAT_TEMPLO),
+        descripcion: descTemplo(a), monto: a.monto, medio: a.medio, archivoId: '', ministerioId: '',
+        origen: 'protemplo', refId: aporteId, creadoPor: user.id, creadoEn: now, actualizadoEn: now
+      });
+    }
+    function movDeAporte(a) {
+      var g = a.movGeneralId ? find('MovimientosGenerales', a.movGeneralId) : null;
+      return g && g.origen === 'protemplo' ? g : null;
+    }
+    function guardarAporte(user, p) {
+      var c = find('CompromisosTemplo', p.compromisoId);
+      if (!c) throw TesoError('Compromiso no encontrado');
+      var d = datosAporte(p, c);
+      var now = env.now();
+      if (p.id) {
+        var actual = find('AportesTemplo', p.id);
+        if (!actual) throw TesoError('Aporte no encontrado');
+        var g = movDeAporte(actual);
+        var movId = actual.movGeneralId;
+        if (g && p.sumarACaja === false) { remove('MovimientosGenerales', g.id); movId = ''; }
+        else if (g) update('MovimientosGenerales', g.id, { fecha: d.fecha, mes: d.fecha.slice(0, 7), monto: d.monto, medio: d.medio, descripcion: descTemplo(d), actualizadoEn: now });
+        else if (p.sumarACaja) movId = ingresoTemplo(user, d, actual.id).id;
+        return update('AportesTemplo', actual.id, Object.assign(d, { movGeneralId: movId, actualizadoEn: now }));
+      }
+      var id = uid();
+      var mov = p.sumarACaja ? ingresoTemplo(user, d, id) : null;
+      return insert('AportesTemplo', Object.assign(d, { id: id, movGeneralId: mov ? mov.id : '', creadoPor: user.id, creadoEn: now, actualizadoEn: now }));
+    }
+    function saveAporteTemplo(user, p) { return guardarAporte(user, p); }
+    // varios a la vez (p. ej. los sobres del domingo): [{ compromisoId, mes, monto }] con una fecha, medio y "Sumar a la caja"
+    function saveAportesTemploLote(user, p) {
+      var items = Array.isArray(p.items) ? p.items : [];
+      if (!items.length) throw TesoError('No hay aportes para registrar');
+      if (items.length > 300) throw TesoError('Demasiados aportes de una vez');
+      var hechos = items.filter(function (it) { return Number(it.monto) > 0; }).map(function (it) {
+        return guardarAporte(user, { compromisoId: it.compromisoId, mes: it.mes || p.mes, monto: it.monto, fecha: p.fecha, medio: p.medio, notas: it.notas, sumarACaja: !!p.sumarACaja });
+      });
+      if (!hechos.length) throw TesoError('Escribe al menos un monto');
+      return { creados: hechos.length };
+    }
+    function deleteAporteTemplo(user, p) {
+      var a = find('AportesTemplo', p.id);
+      if (!a) throw TesoError('Aporte no encontrado');
+      var g = movDeAporte(a);
+      if (g) remove('MovimientosGenerales', g.id);
+      remove('AportesTemplo', a.id);
+      return { id: a.id };
+    }
+    // datos del préstamo (monto, cuota del banco, cantidad de cuotas, primera cuota) y desde cuándo se recauda
+    function saveProTemplo(user, p) {
+      var n = function (v) { var x = Math.round(Number(v) || 0); if (x < 0 || x > MAX_MONTO) throw TesoError('Monto inválido'); return x; };
+      var datos = { prestamo: n(p.prestamo), cuota: n(p.cuota), cuotas: Math.min(600, n(p.cuotas)), primeraCuota: isMonth(String(p.primeraCuota || '')) ? String(p.primeraCuota) : '', inicio: isMonth(String(p.inicio || '')) ? String(p.inicio) : '', nota: String(p.nota || '').trim().slice(0, 300) };
+      var v = JSON.stringify(datos);
+      if (find('Config', 'proTemplo')) update('Config', 'proTemplo', { valor: v }); else insert('Config', { id: 'proTemplo', valor: v });
+      return datos;
+    }
+
     // ---------------- Archivos (boletas) ----------------
     function getArchivo(user, p) {
       var id = String(p.id || '');
@@ -2554,6 +2680,12 @@ var TesoCore = (function () {
       deleteUsuario: { fn: deleteUsuario, role: T, write: true },
       saveConfig: { fn: saveConfig, role: T, write: true },
       confirmarCelular: { fn: confirmarCelular, role: T, write: true },
+      saveCompromiso: { fn: saveCompromiso, role: T, write: true },
+      deleteCompromiso: { fn: deleteCompromiso, role: T, write: true },
+      saveAporteTemplo: { fn: saveAporteTemplo, role: T, write: true },
+      saveAportesTemploLote: { fn: saveAportesTemploLote, role: T, write: true },
+      deleteAporteTemplo: { fn: deleteAporteTemplo, role: T, write: true },
+      saveProTemplo: { fn: saveProTemplo, role: T, write: true },
       // historial de modificaciones (en Supabase lo responde la función del servidor con teso_cambios)
       getCambios: { fn: getCambios, role: T }
     };
