@@ -19,10 +19,12 @@ Aplicación web para la administración de la iglesia: la **tesorería general**
 
 ### Para el tesorero
 - **Inicio**: saldo de caja, ingresos/gastos del mes, flujo de 12 meses, de dónde viene y a dónde va el dinero, uso de fondos por ministerio y estado de rendiciones.
-- **Tesorería general**: libro de movimientos con saldo acumulado, filtros, búsqueda, comprobantes y el botón **“Registrar culto”** (diezmos + ofrendas de una vez).
+- **Tesorería general**: libro de movimientos con saldo acumulado, filtros, búsqueda, comprobantes (solo fotos o PDF), el botón **“Registrar culto”** (las ofrendas de un culto de una vez) y **“A ministerio”** (dinero extra para un ministerio, además de su ítem).
 - **Ministerios**: tarjeta por ministerio con saldo, % usado, tendencia de gastos y estados.
 - **Rendiciones**: revisa, **aprueba u observa**, y **transfiere el ítem del mes siguiente** (individual o todos los aprobados de una vez). La transferencia crea automáticamente el egreso en tesorería general y el ingreso en el ministerio.
-- **Configuración**: ministerios, ítems mensuales, usuarios y saldo inicial de caja.
+- **Diezmos**: registro por hermano y mes, estadística, constancia, **puntualidad del diezmo** y reportes personales por WhatsApp (con el número de destino a la vista y confirmación de los celulares que cambió otra persona).
+- **Pro templo**: hermanos comprometidos con un monto mensual para el préstamo del templo, sus aportes mes a mes, atrasos y cuánto cubren de la cuota.
+- **Configuración**: ministerios, ítems mensuales, presupuesto, usuarios, saldo inicial de caja e **historial de cambios** (quién modificó qué y cuándo).
 - **Descargar Excel** (.xlsx) con todo en cualquier momento.
 
 ### Flujo mensual

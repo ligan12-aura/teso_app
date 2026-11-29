@@ -31,7 +31,7 @@ const TEMAS = {
       <h4>El ciclo de cada mes</h4>${FLUJO}
       <h4>Qué ve cada persona</h4>
       <ul class="hp-list">
-        <li><b>Administrador, tesorero y pastor:</b> todo. Tesorería general, todos los ministerios y sus actividades, rendiciones, diezmos, miembros y configuración. La <b>asistencia</b> la ven solo el pastor, el administrador y la secretaría.</li>
+        <li><b>Administrador, tesorero y pastor:</b> todo. Tesorería general, todos los ministerios y sus actividades, rendiciones, diezmos, la ofrenda pro templo, miembros y configuración. La <b>asistencia</b> la ven solo el pastor, el administrador y la secretaría.</li>
         <li><b>Secretaría:</b> el registro de Miembros y la Asistencia. No ve dinero ni diezmos.</li>
         <li><b>Líder de ministerio:</b> solo su ministerio. No ve la tesorería general ni los otros ministerios.</li>
       </ul>
@@ -56,7 +56,7 @@ const TEMAS = {
       <h4>Registrar los ingresos de un culto</h4>
       ${pasos(`Presiona ${btn('church', 'Registrar culto')}.`, 'Elige la fecha y el medio (efectivo, transferencia…).', 'Escribe lo recaudado en ofrendas, ofrenda misionera y pro-templo (los diezmos se registran en el apartado Diezmos). Los que queden vacíos no se registran.', 'Presiona <b>Registrar ingresos</b>. Se crea un ingreso por cada monto.')}
       <h4>Registrar otro ingreso o un gasto</h4>
-      ${pasos(`Presiona ${btn('plus', 'Ingreso')} o ${btn('plus', 'Gasto')}.`, 'Completa monto, fecha, categoría y descripción. Si la categoría no está en la lista, elige <b>Otra…</b> y escríbela.', 'Opcional: adjunta la foto del comprobante.')}
+      ${pasos(`Presiona ${btn('plus', 'Ingreso')} o ${btn('plus', 'Gasto')}.`, 'Completa monto, fecha, categoría y descripción. Si la categoría no está en la lista, elige <b>Otra…</b> y escríbela.', 'Opcional: adjunta el comprobante. Se aceptan solo fotos (JPG, PNG, WEBP, HEIC) o PDF.')}
       <h4>Buscar y revisar</h4>
       <ul class="hp-list">
         <li>Cambia entre <b>Mes</b> y <b>Año</b> para ver un período más largo.</li>
@@ -69,7 +69,7 @@ const TEMAS = {
       <ul class="hp-list">
         <li><b>Personal y remuneraciones:</b> sueldo pastoral, imposiciones, asignación familiar, fondo de indemnización, guardatemplo, aguinaldos.</li>
         <li><b>Servicios básicos:</b> luz, agua, gas, internet y teléfono.</li>
-        <li><b>Templo y mantención:</b> aseo, reparaciones, arriendo, equipamiento.</li>
+        <li><b>Templo y mantención:</b> aseo, reparaciones, arriendo, equipamiento y la <b>cuota del préstamo del templo</b> (con ella el apartado Pro templo cuenta las cuotas pagadas).</li>
         <li><b>Vehículo:</b> mantención del furgón, combustible, seguro y permisos.</li>
         <li><b>Aportes y cooperación:</b> UNIBA, UBACH, convención, Hogar Bautista, fundaciones.</li>
         <li><b>Ministerios y educación:</b> ítems de ministerios, escuela dominical, misiones.</li>
@@ -80,8 +80,10 @@ const TEMAS = {
       <h4>Actividades de la iglesia</h4>
       <p>En la pestaña <b>Actividades</b> (arriba, junto a Movimientos) se crean las actividades de la iglesia: aniversario, retiro, venta… Igual que en los ministerios:</p>
       ${pasos(`Presiona ${btn('plus', 'Nueva actividad')}: nombre, fecha y cuota por persona (0 = sin cuota).`, `Con ${btn('users', 'Elegir confirmados')} marca a los <b>miembros</b> que participan.`, `Cuando alguien paga, presiona <b>Registrar pago</b>: entra como ingreso “Actividades” de la tesorería general con esa fecha. Si fue un error, usa <b>Anular</b>.`, `Registra sus gastos (y otros ingresos) con ${btn('camera', 'Gasto')} u <b>Otro ingreso</b> dentro de la actividad, o desde el libro eligiendo la actividad en el formulario. La actividad muestra entradas, salidas y su resultado.`)}
-      ${tip(`Para entregar dinero extra a un ministerio (además de su ítem) presiona ${icon('transfer', 13)} <b>A ministerio</b>: queda como gasto aquí y como ingreso en la caja del ministerio. Si te equivocas, anúlala con el basurero del movimiento.`)}
-      ${tip(`Los movimientos con ${icon('lock', 13)} son transferencias de ítems a ministerios, diezmos o cuotas de actividades. No se editan aquí: se corrigen desde el ministerio, el apartado Diezmos o la actividad.`, 'warn')}`
+      <h4>Entregar dinero extra a un ministerio</h4>
+      ${pasos(`Presiona ${btn('transfer', 'A ministerio')}.`, 'Elige el ministerio, el monto, la fecha, el medio y, si quieres, el motivo (por ejemplo, “apoyo para el campamento”).', 'Presiona <b>Registrar transferencia</b>. Queda como <b>gasto</b> aquí (cuenta para el presupuesto del mes) y como <b>ingreso “Aporte de tesorería”</b> en la caja del ministerio.')}
+      ${tip(`Para el ítem mensual usa el botón <b>Ítem</b> del ministerio, no este. Si te equivocas, anula la transferencia con el ${icon('trash', 13)} basurero del movimiento: se borran el gasto y el ingreso del ministerio. No se puede registrar ni anular en un mes cuya rendición del ministerio ya fue enviada o aprobada, ni en un ministerio que tú lideras.`)}
+      ${tip(`Los movimientos con ${icon('lock', 13)} son transferencias de ítems a ministerios, diezmos, cuotas de actividades o aportes de la ofrenda pro templo. No se editan aquí: se corrigen desde el ministerio, el apartado Diezmos, la actividad o el apartado Pro templo.`, 'warn')}`
     },
     {
       id: 'ministerios', titulo: 'Ministerios', ico: 'grid', html: `
@@ -116,7 +118,9 @@ const TEMAS = {
       id: 'diezmos', titulo: 'Diezmos', ico: 'heart', html: `
       <p>Control de los diezmos de cada hermano, mes a mes. Es <b>información confidencial</b>: solo la ven el administrador, el tesorero y el pastor.</p>
       <h4>Registrar</h4>
-      ${pasos(`Todos los diezmos se registran aquí, nunca en el culto: toca la celda del hermano en el mes, o usa ${btn('plus', 'Registrar diezmos')} para varios a la vez (por ejemplo, los sobres del domingo).`, `<b>Fecha de entrega y mes al que corresponde:</b> la fecha es el día en que lo dio (así entra a la caja); el mes es al que corresponde. Por ejemplo, lo da el 11 de septiembre pero es el diezmo de julio: se ve en la columna de julio.`, `<b>Diezmo de varios meses:</b> al tocar la celda, elige en “¿Cuántos meses cubre?” (por ejemplo 3). El monto se reparte en partes iguales entre esos meses.`, `Con <b>Sumar a la caja</b> marcado se crea también el ingreso en la tesorería general. Puedes adjuntar la <b>foto o captura del comprobante</b>; se ve con el botón “Comprobante”. Si corriges o eliminas un diezmo sumado a la caja, su ingreso en la tesorería se actualiza o se elimina solo.`, `<b>Diezmo especial:</b> si es por un ingreso fuera de lo normal (herencia, bono, venta de un bien…), marca <b>Diezmo especial</b>. Entra a la caja como “Diezmos especiales” y se ve aparte en el mes, pero <b>no cuenta</b> en el total del diezmo regular, el promedio, las comparaciones con otros meses ni la constancia del hermano.`)}
+      ${pasos(`Todos los diezmos se registran aquí, nunca en el culto: toca la celda del hermano en el mes, o usa ${btn('plus', 'Registrar diezmos')} para varios a la vez (por ejemplo, los sobres del domingo).`, `<b>Fecha de entrega y mes al que corresponde:</b> la fecha es el día en que lo dio (así entra a la caja); el mes es al que corresponde. Por ejemplo, lo da el 11 de septiembre pero es el diezmo de julio: se ve en la columna de julio.`, `<b>Diezmo de varios meses:</b> al tocar la celda, elige en “¿Cuántos meses cubre?” (por ejemplo 3). El monto se reparte en partes iguales entre esos meses.`, `Con <b>Sumar a la caja</b> marcado se crea también el ingreso en la tesorería general. Puedes adjuntar la <b>foto, captura o PDF del comprobante</b> (solo se aceptan fotos o PDF); se ve con el botón “Comprobante”. Si corriges o eliminas un diezmo sumado a la caja, su ingreso en la tesorería se actualiza o se elimina solo.`, `<b>Diezmo especial:</b> si es por un ingreso fuera de lo normal (herencia, bono, venta de un bien…), marca <b>Diezmo especial</b>. Entra a la caja como “Diezmos especiales” y se ve aparte en el mes, pero <b>no cuenta</b> en el total del diezmo regular, el promedio, las comparaciones con otros meses ni la constancia del hermano.`)}
+      <h4>Quién lo registró y sus cambios</h4>
+      <p>Al tocar la celda de un hermano, bajo cada diezmo se ve <b>quién lo registró</b> y, si alguien lo corrigió, <b>“editado por”</b> con la fecha. El botón <b>Historial</b> muestra cada cambio de ese diezmo (antes → después). Todos los cambios de la app están en Configuración → Historial de cambios.</p>
       <h4>Categorías (solo hermanos activos y habilitados para diezmar)</h4>
       <p>En la ficha de cada miembro se indica si está <b>habilitado para diezmar</b>. Los no habilitados (por ejemplo, estudiantes o quienes no tienen ingresos) no se cuentan en la estadística ni aparecen en la tabla por hermano; si igual dan un diezmo, se registra y suma al total del mes. Al habilitar a alguien se guarda la fecha (<b>Habilitado desde</b>): cuenta en el análisis desde ese mes; antes, como no habilitado.</p>
       <p><b>💍 Matrimonios:</b> en la tabla por hermano aparecen en una sola fila. En el gráfico de categorías y en el promedio cuentan como 2 hermanos.</p>
@@ -128,8 +132,42 @@ const TEMAS = {
       </ul>
       <h4>Reportes por WhatsApp</h4>
       <p>Con ${btn('send', 'Reportes por WhatsApp')} se prepara un resumen personal del año para cada hermano activo y habilitado para diezmar (un matrimonio recibe uno solo, en el celular de cada uno): total del diezmo regular, meses con diezmo, diezmos especiales aparte, detalle por mes y su <b>aporte</b> en % de los ingresos de la iglesia en el período. Al tocar <b>Enviar</b> se abre WhatsApp con el mensaje listo y lo envías tú. El mensaje se puede editar, el botón queda como “Enviado” y <b>Reiniciar envíos</b> los vuelve a “Enviar”. Quien no tenga celular en su ficha aparece con “Agregar celular”.</p>
+      <ul class="hp-list">
+        <li>Bajo el nombre de cada hermano se ve el <b>número al que se enviará</b>, para revisarlo antes de enviar.</li>
+        <li>Si un <b>líder o la secretaría cambió el celular</b> de un hermano, aparece el aviso “cambiado por …, sin confirmar” y el botón ${btn('alert', 'Confirmar celular')} en vez de “Enviar”. Confirma que el número es del hermano: <b>no se le envía su resumen hasta que tesorería lo confirme</b>. Si el cambio lo hizo tesorería, no hace falta.</li>
+        <li>Con el envío automático hay un tope de <b>30 mensajes por minuto</b>, para proteger el número de la iglesia. Si se alcanza, espera un momento y sigue.</li>
+      </ul>
+      <h4>Puntualidad del diezmo</h4>
+      <p>La tarjeta <b>Puntualidad del diezmo</b> muestra cuánto se demoran los hermanos en entregar el diezmo de cada mes, en los últimos 12 meses ya vencidos:</p>
+      <ul class="hp-list">
+        <li><b>Adelantado:</b> lo entregó antes de que terminara el mes. <b>Puntual:</b> hasta el día 10 del mes siguiente. <b>Atrasado:</b> después del día 10. <b>Muy atrasado:</b> 2 meses después o más. <b>Sin entregar:</b> el mes ya pasó y no hay diezmo.</li>
+        <li>Arriba, el % entregado a tiempo y la demora habitual. Abajo, <b>quiénes aún no entregan el diezmo del mes anterior</b>: toca un nombre para registrarlo.</li>
+        <li>En la tabla por hermano, bajo su categoría aparece <b>“Puntual”</b> o <b>“Se atrasa ~N días”</b>, y con la lista <b>Toda puntualidad / Puntuales / Se atrasan</b> filtras la tabla.</li>
+      </ul>
+      ${tip('Los diezmos importados del historial no tienen la fecha real de entrega, así que no se cuentan en la puntualidad.')}
       <h4>Estadística del mes</h4>
       <p>Elige el <b>mes y el año</b> arriba (con las flechas o las listas). Verás el total diezmado y su variación frente al mes anterior, cuántos hermanos activos diezmaron y cuántos no, el promedio por hermano (un matrimonio cuenta como 2) y las listas de <b>quiénes diezmaron</b> y <b>quiénes no</b> ese mes. El gráfico <b>Mes a mes</b> muestra el total de cada mes del año y el % de hermanos que diezmó; toca una barra para ir a ese mes.</p>`
+    },
+    {
+      id: 'protemplo', titulo: 'Pro templo', ico: 'church', html: `
+      <p>Control de los hermanos que se <b>comprometieron a ofrendar un monto cada mes</b> para pagar el préstamo de la ampliación del templo. Lo ven solo el administrador, el tesorero y el pastor. Está en el menú (en el celular, en «Más» → Pro templo).</p>
+      <h4>Agregar un comprometido</h4>
+      ${pasos(`Presiona ${btn('plus', 'Nuevo comprometido')}.`, 'Escribe el nombre en el buscador y elige al hermano de la lista. Si el compromiso es del <b>matrimonio</b>, marca la casilla (el cónyuge debe estar en su ficha).', 'Escribe el <b>monto mensual</b> y <b>desde</b> qué mes se comprometió.', 'Presiona <b>Agregar</b>.')}
+      ${tip('Para cambiar el monto o terminar un compromiso, toca el nombre del hermano en la tabla. Desmarca <b>Compromiso vigente</b> e indica <b>hasta</b> qué mes. Un compromiso con aportes no se elimina: se marca terminado, así se conserva lo que entregó.')}
+      <h4>Registrar lo que entregaron</h4>
+      ${pasos(`Un hermano: toca su celda en el mes (o su nombre en “Sin completar”). Escribe el monto, la fecha de entrega y el medio, y presiona <b>Registrar aporte</b>.`, `Varios a la vez (por ejemplo, los sobres del domingo): elige el mes arriba y presiona ${btn('plus', 'Registrar aportes')}. Escribe lo de cada hermano y deja en blanco a quien no entregó.`, 'Con <b>Sumar a la caja</b> marcado se crea el ingreso <b>“Ofrenda pro-templo”</b> en la tesorería general.')}
+      ${tip('Si el aporte ya venía dentro de la ofrenda pro templo de un culto, <b>desmarca “Sumar a la caja”</b> para no contarlo dos veces.', 'warn')}
+      ${tip(`El ingreso que se suma a la caja aparece en Tesorería con ${icon('lock', 13)}: se corrige o se elimina desde aquí (con el lápiz o el basurero del aporte, al tocar la celda), y su ingreso cambia o se borra solo.`)}
+      <h4>Cómo leer la tabla</h4>
+      <ul class="hp-list">
+        <li>Una fila por comprometido y una columna por mes: <b>verde</b> = completo, <b>ámbar</b> = entregó una parte, <b>rojo</b> = mes vencido sin aporte. Los meses fuera del compromiso se ven rayados.</li>
+        <li><b>Estado:</b> “Al día”, “N meses atrasados” (al pasar el mouse se ve cuánto falta) o “Terminado”. Filtra con <b>Vigentes · Atrasados · Todos</b> o busca por nombre.</li>
+        <li><b>Cifras de arriba:</b> cuántos comprometidos hay y el compromiso mensual, lo recaudado en el mes y en el año, y la cuota del préstamo con el % que cubren los compromisos.</li>
+        <li>El gráfico <b>Mes a mes</b> compara lo comprometido con lo recaudado cada mes.</li>
+      </ul>
+      <h4>Datos del préstamo</h4>
+      ${pasos(`Presiona ${btn('church', 'Préstamo')}.`, 'Escribe el monto del préstamo, la <b>cuota mensual</b>, la cantidad de cuotas, la primera cuota y una nota (banco, tasa…).', 'Presiona <b>Guardar</b>.')}
+      <p>Cada cuota que se paga al banco se registra en Tesorería como <b>gasto</b> con la categoría <b>“Cuota préstamo templo”</b>: así la app cuenta las cuotas pagadas y lo pagado al banco.</p>`
     },
     {
       id: 'miembros', titulo: 'Miembros', ico: 'users', html: `
@@ -140,7 +178,7 @@ const TEMAS = {
         <li><b>Fallecido:</b> elige ese estado con la <b>fecha de fallecimiento</b>. Como en un traslado, sus diezmos cuentan hasta esa fecha, sale de la asistencia y los grupos, y su ficha se conserva.</li>
         <li><b>Inactivo año a año:</b> en la ficha, en “Años en que estuvo inactivo”, marca los años en que dejó de venir. Por ejemplo, Juan estuvo activo en 2025, en 2026 dejó de ir y en 2027 volvió: marca solo <b>2026</b>. Ese año no cuenta en la constancia de sus diezmos ni como activo; los demás años, sí. Si marcas el año en curso, aparece como “Inactivo en 2026”. Al volver a poner Activo a alguien que estaba inactivo, la ficha propone marcar los años en que estuvo alejado.</li>
         <li><b>Tercera edad:</b> en un miembro activo, marca “Activo con condición de tercera edad”. Se ve la etiqueta en la lista (filtro “Tercera edad”) y en la asistencia no se le marcan ausencias: no aparece como irregular ni con faltas seguidas.</li>
-        <li><b>Ficha:</b> fecha de nacimiento, celular, correo, domicilio, notas y <b>cónyuge</b>. ${btn('edit', '')} abre la ficha.</li>
+        <li><b>Ficha:</b> fecha de nacimiento, celular, correo, domicilio, notas y <b>cónyuge</b>. ${btn('edit', '')} abre la ficha. Si la secretaría o un líder cambia un celular, tesorería debe confirmarlo en Reportes por WhatsApp antes de enviarle su resumen.</li>
         <li><b>💍 Matrimonio:</b> al elegir el cónyuge, ambos quedan unidos. Al registrar diezmos, el matrimonio aparece en una sola fila y su diezmo cuenta para los dos hermanos.</li>
         <li><b>Ficha incompleta:</b> filtra a quienes les falta algún dato, para ir completándolos.</li>
         <li><b>Cumpleaños del mes:</b> aparecen arriba los hermanos activos que cumplen años este mes.</li>
@@ -181,7 +219,11 @@ const TEMAS = {
       <h4>Importar historial</h4>
       <p>Carga el historial desde una <b>planilla tipo</b> (la misma que descarga la página, de la tesorería general o de un ministerio) o desde el libro antiguo de entradas y salidas. La app muestra un resumen antes de importar y no duplica lo que ya existe.</p>
       <h4>General</h4>
-      <p>Define el <b>saldo inicial de caja</b>: el dinero que tenía la iglesia el día que empezaste a usar la app, y esa fecha.</p>`
+      <p>Define el <b>saldo inicial de caja</b>: el dinero que tenía la iglesia el día que empezaste a usar la app, y esa fecha.</p>
+      <h4>Historial de cambios</h4>
+      <p>Cada modificación queda registrada con <b>quién la hizo</b>, su rol, <b>cuándo</b> y <b>qué cambió</b> (antes → después). Se registra desde el 28 de noviembre de 2026 y lo ven solo el administrador, el tesorero y el pastor.</p>
+      ${pasos('Entra a la pestaña <b>Historial de cambios</b>.', 'Busca por hermano, monto o acción, o filtra por usuario.', 'Toca una fila para ver el detalle. Para buscar más atrás, presiona <b>Cargar más antiguos</b>.')}
+      ${tip('El buscador y el filtro revisan solo lo ya cargado. Las contraseñas nunca aparecen en el historial.')}`
     },
     {
       id: 'excel', titulo: 'Excel y respaldo', ico: 'sheet', html: `
@@ -229,7 +271,7 @@ const TEMAS = {
     },
     {
       id: 'gasto', titulo: 'Rendir un gasto', ico: 'camera', html: `
-      ${pasos(`Presiona ${btn('camera', 'Rendir gasto')}.`, 'Escribe el <b>monto</b> y revisa la <b>fecha</b> de la compra.', 'Elige la <b>categoría</b> (materiales, alimentación, transporte…) y escribe una descripción corta, por ejemplo “Colación ensayo general”.', 'Toca <b>“Tomar foto o elegir archivo”</b> y fotografía la boleta. También puedes elegir una foto o un PDF.', 'Presiona <b>Registrar</b>.')}
+      ${pasos(`Presiona ${btn('camera', 'Rendir gasto')}.`, 'Escribe el <b>monto</b> y revisa la <b>fecha</b> de la compra.', 'Elige la <b>categoría</b> (materiales, alimentación, transporte…) y escribe una descripción corta, por ejemplo “Colación ensayo general”.', 'Toca <b>“Tomar foto o elegir archivo”</b> y fotografía la boleta. También puedes elegir una foto o un PDF (no se aceptan otros tipos de archivo).', 'Presiona <b>Registrar</b>.')}
       ${tip('Fotografía la boleta completa, sobre una superficie plana y con buena luz, para que se lea el monto y la fecha.')}
       ${tip(`Los gastos sin boleta quedan marcados con ${icon('alert', 13)} <b>Sin boleta</b>. Puedes agregarla después con ${icon('edit', 13)} editar.`, 'warn')}
       <h4>Registrar un ingreso extra</h4>
@@ -264,7 +306,7 @@ const TEMAS = {
       <ul class="hp-list">
         <li>Registra nombre, celular, correo y fecha de nacimiento de cada joven, sea o no miembro de la iglesia.</li>
         <li>Si un joven <b>se hace miembro</b> de la iglesia, no lo agregues de nuevo: cuando secretaría o tesorería lo registre en Miembros con el mismo nombre, queda enlazado solo y conserva su historial de actividades.</li>
-        <li>En los jóvenes que son miembros, sus datos vienen de la ficha de Miembros. Si a la ficha le falta el celular, el correo o la fecha de nacimiento, puedes completarlo desde su ficha en el listado y queda guardado en Miembros.</li>
+        <li>En los jóvenes que son miembros, sus datos vienen de la ficha de Miembros. Si a la ficha le falta el celular, el correo o la fecha de nacimiento, puedes completarlo desde su ficha en el listado y queda guardado en Miembros. Un celular que agregues lo confirma tesorería antes de usarlo para enviar mensajes.</li>
         <li>Si ya no participa, desmarca <b>Activo</b> en vez de eliminarlo.</li>
       </ul>
       <h4>Asistencia</h4>
@@ -303,6 +345,7 @@ TEMAS.secretaria = [
       <li><b>Activo / Inactivo:</b> al marcar a alguien inactivo se registra su <b>fecha de baja</b> (desde cuándo no asiste) y su ficha se conserva. Si vuelve, márcalo activo otra vez.</li>
       <li><b>Trasladado a otra iglesia:</b> elige ese estado en la ficha con la fecha del traslado y la iglesia de destino. Deja de aparecer en la asistencia y los discipulados, y su ficha se conserva.</li>
       <li><b>Ficha:</b> fecha de nacimiento, celular, correo, domicilio, notas y <b>cónyuge</b>. ${btn('edit', '')} abre la ficha.</li>
+      <li><b>Celular:</b> si cambias el celular de un hermano, tesorería lo confirma antes de usarlo para enviarle mensajes por WhatsApp. Es una protección: revisa bien el número al escribirlo.</li>
       <li><b>💍 Matrimonio:</b> al elegir el cónyuge, ambos quedan unidos en sus fichas.</li>
       <li><b>Ficha incompleta:</b> filtra a quienes les falta algún dato, para ir completándolos.</li>
       <li><b>Cumpleaños del mes:</b> aparecen arriba los hermanos activos que cumplen años este mes.</li>
@@ -329,7 +372,7 @@ TEMAS.discipulado = [
   TEMAS.lider.find((t) => t.id === 'perfil')
 ];
 
-const RUTA_A_TEMA = { integrantes: 'actividades', asistencia: 'asistencia', actividades: 'actividades', actividad: 'actividades', inicio: 'inicio', general: 'general', ministerios: 'ministerios', ministerio: 'ministerios', rendiciones: 'rendiciones', diezmos: 'diezmos', miembros: 'miembros', admin: 'admin', 'mi-ministerio': 'mi-ministerio', perfil: 'perfil' };
+const RUTA_A_TEMA = { integrantes: 'actividades', asistencia: 'asistencia', actividades: 'actividades', actividad: 'actividades', inicio: 'inicio', general: 'general', ministerios: 'ministerios', ministerio: 'ministerios', rendiciones: 'rendiciones', diezmos: 'diezmos', protemplo: 'protemplo', miembros: 'miembros', admin: 'admin', 'mi-ministerio': 'mi-ministerio', perfil: 'perfil' };
 
 // ruta: la ruta completa (p. ej. "mi-ministerio/actividad/x"); conActividades: el ministerio del líder usa actividades
 export function abrirAyuda(rol, ruta = '', { conActividades = false } = {}) {

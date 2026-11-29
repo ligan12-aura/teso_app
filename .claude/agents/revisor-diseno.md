@@ -37,7 +37,7 @@ await b.cerrar();
 
 Luego **mira cada captura** con la herramienta Read. Cubre:
 - **Roles demo:** `admin`, `tesorero`, `pastor`, `secretaria`, líderes (`alabanza`, `jovenes`, `mujeres`…) y `discipulado`. Asistencia solo la ven administrador, pastor y secretaría (al tesorero lo redirige al Inicio).
-- **Pantallas:** Inicio, Tesorería (Movimientos y Actividades), Ministerios y cada ministerio (Finanzas, Integrantes, Asistencia, Actividades), Rendiciones, Diezmos, Miembros, Asistencia (Cultos, Discipulados, ministerios), Configuración (todas sus pestañas), Mi cuenta, la pantalla de ingreso y **los modales** de las funciones nuevas.
+- **Pantallas:** Inicio, Tesorería (Movimientos y Actividades), Ministerios y cada ministerio (Finanzas, Integrantes, Asistencia, Actividades), Rendiciones, Diezmos, Pro templo, Miembros, Asistencia (Cultos, Discipulados, ministerios), Configuración (todas sus pestañas), Mi cuenta, la pantalla de ingreso y **los modales** de las funciones nuevas.
 - **Tres vistas:** escritorio 1440×900 en claro, el mismo en **oscuro** y **celular** 390×844. En oscuro mira con especial cuidado los **gráficos** (el usuario ya reportó colores oscuros que no se distinguían).
 - **Mide, no supongas:** usa `b.desbordes()` y `b.js(...)` para anchos, alturas y contrastes; las capturas de página entera se sacan agrandando la ventana (no con `captureBeyondViewport`, que deforma los gráficos).
 - Si una captura sale en blanco, casi siempre es que el servidor de 5520 se cayó.

@@ -29,7 +29,7 @@ const PAGINAS = {
     { en: '.kpis', titulo: 'Cifras del período', texto: 'Ingresos, gastos, resultado y saldo al cierre del período elegido.' },
     { en: '.pres-strip', titulo: 'Presupuesto', texto: 'Cuánto del presupuesto mensual se ha gastado, incluidos los ítems transferidos a los ministerios.' },
     { en: 't:Gastos por tipo', titulo: 'Gastos por tipo', texto: 'En qué se fue el dinero. Toca un tipo para filtrar el libro y ver sus movimientos.' },
-    { en: 't:Libro de movimientos', titulo: 'Libro de movimientos', texto: 'Todos los ingresos y gastos con su saldo. Busca, filtra y usa el lápiz para corregir o el basurero para eliminar.' },
+    { en: 't:Libro de movimientos', titulo: 'Libro de movimientos', texto: 'Todos los ingresos y gastos con su saldo. Busca, filtra y usa el lápiz para corregir o el basurero para eliminar. Los que tienen candado se corrigen en su apartado (ministerio, Diezmos, actividad o Pro templo).' },
     { en: 'b:Registrar culto', titulo: 'Registrar', texto: '«Registrar culto» anota las ofrendas de un culto; «Ingreso» y «Gasto» anotan un movimiento suelto con su respaldo; «A ministerio» entrega dinero extra a un ministerio, además de su ítem.' },
   ],
   ministerios: [
@@ -84,16 +84,18 @@ const PAGINAS = {
     { en: 't:Mes a mes', titulo: 'Mes a mes', texto: 'Barras = total de cada mes; la línea verde = porcentaje de hermanos habilitados que diezmó.' },
     { en: 't:Hermanos en', titulo: 'Constancia', texto: 'Cuántos diezman de forma constante, irregular o no diezman en el año.' },
     { en: 't:Puntualidad del diezmo', titulo: 'Puntualidad', texto: 'Cuánto se demoran los hermanos en entregar el diezmo de cada mes: adelantado, puntual (hasta el día 10 del mes siguiente), atrasado o sin entregar. Abajo, quiénes aún no entregan el del mes anterior.' },
-    { en: 'b:Reportes por WhatsApp', titulo: 'Reportes por WhatsApp', texto: 'Envía a cada hermano el resumen personal de sus diezmos del año. Puedes filtrar por constantes, irregulares o los que no diezman, editar el mensaje y ver cuáles ya se enviaron.' },
-    { en: 't:Diezmos por hermano', titulo: 'Diezmos por hermano', texto: 'Una fila por hermano y una columna por mes. Toca una celda para registrar o corregir su diezmo de ese mes.' },
+    { en: 'b:Reportes por WhatsApp', titulo: 'Reportes por WhatsApp', texto: 'Envía a cada hermano el resumen personal de sus diezmos del año. Se ve el número de destino; si un líder o la secretaría cambió un celular, primero «Confirmar celular». Puedes filtrar por constantes, irregulares o los que no diezman y ver cuáles ya se enviaron.' },
+    { en: 't:Diezmos por hermano', titulo: 'Diezmos por hermano', texto: 'Una fila por hermano y una columna por mes. Toca una celda para registrar o corregir su diezmo de ese mes; ahí ves quién lo registró o editó y su «Historial». Bajo el estado aparece «Puntual» o «Se atrasa», y puedes filtrar por puntualidad.' },
   ],
   protemplo: [
     { en: '.page-head', titulo: 'Ofrenda pro templo', texto: 'Control de los hermanos que se comprometieron a ofrendar un monto cada mes para pagar el préstamo de la ampliación del templo. Elige el mes arriba.' },
     { en: 'b:Nuevo comprometido', titulo: 'Agregar comprometidos', texto: 'Registra al hermano (o al matrimonio), el monto mensual y desde qué mes se comprometió. Tocando su nombre en la tabla lo editas o lo marcas como terminado.' },
     { en: 'b:Registrar aportes', titulo: 'Registrar aportes', texto: 'Anota de una vez lo que entregó cada comprometido en el mes. Con «Sumar a la caja» entra como ingreso «Ofrenda pro-templo» en Tesorería.' },
     { en: '.kpis', titulo: 'Cifras', texto: 'Comprometidos y compromiso mensual, lo recaudado en el mes y en el año, y cuánto de la cuota del préstamo cubren los compromisos.' },
+    { en: 't:Mes a mes', titulo: 'Mes a mes', texto: 'Lo comprometido (barras claras) frente a lo que entregaron los comprometidos cada mes.' },
     { en: 'b:Préstamo', titulo: 'Préstamo', texto: 'Guarda el monto del préstamo, la cuota mensual y la cantidad de cuotas. Las cuotas pagadas se cuentan con los gastos «Cuota préstamo templo» de Tesorería.' },
-    { en: 't:Comprometidos', titulo: 'Mes a mes por hermano', texto: 'Verde = completo, ámbar = parcial, rojo = mes vencido sin aporte. Toca una celda para registrar o corregir el aporte de ese mes.' },
+    { en: 't:Sin completar', titulo: 'Sin completar', texto: 'Quiénes no han entregado todo su compromiso del mes elegido. Toca un nombre para registrar su aporte.' },
+    { en: 't:Comprometidos', titulo: 'Mes a mes por hermano', texto: 'Verde = completo, ámbar = parcial, rojo = mes vencido sin aporte. Toca una celda para registrar o corregir el aporte de ese mes. Filtra Vigentes, Atrasados o Todos; el estado dice si está al día.' },
   ],
   miembros: [
     { en: 'b:Nuevo miembro', titulo: 'Agregar', texto: '«Nuevo miembro» abre una ficha en blanco; «Importar listado» carga muchos de una vez desde la planilla.' },
@@ -118,6 +120,7 @@ const PAGINAS = {
     { en: '.tabs', titulo: 'Configuración', texto: 'Presupuesto, ministerios, usuarios, datos generales, importación del historial y el historial de cambios, cada uno en su pestaña.' },
     { en: 't:Presupuesto mensual', titulo: 'Presupuesto general', texto: 'El tope de gasto mensual de la tesorería. Al cambiarlo, elige desde qué mes rige: los meses anteriores no cambian.' },
     { en: 't:ítem y presupuesto', titulo: 'Ministerios', texto: 'Ítem = lo que se le transfiere cada mes; presupuesto = lo máximo que puede gastar. Guarda al final.' },
+    { en: 't:Historial de cambios', titulo: 'Historial de cambios', texto: 'Quién cambió qué y cuándo (antes → después). Busca, filtra por usuario y toca una fila para ver el detalle; «Cargar más antiguos» trae los anteriores.' },
   ],
   perfil: [
     { en: 't:Cambiar contraseña', titulo: 'Contraseña', texto: 'Cambia tu contraseña (mínimo 8 caracteres).' },
