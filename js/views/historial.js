@@ -18,14 +18,19 @@ const ACCIONES = {
   saveGrupoHogar: 'Guardó un discipulado', deleteGrupoHogar: 'Eliminó un discipulado', savePersonaHogar: 'Guardó una persona de discipulado', deletePersonaHogar: 'Eliminó una persona de discipulado',
   saveAsistenciaHogar: 'Guardó una asistencia de discipulado', deleteAsistenciaHogar: 'Eliminó una asistencia de discipulado',
   saveActividad: 'Guardó una actividad', deleteActividad: 'Eliminó una actividad', setConfirmados: 'Actualizó inscritos', registrarPagoCuota: 'Registró el pago de una cuota', anularPagoCuota: 'Anuló el pago de una cuota',
-  saveMinisterio: 'Guardó un ministerio', saveUsuario: 'Guardó un usuario', deleteUsuario: 'Eliminó un usuario', saveConfig: 'Cambió la configuración'
+  saveMinisterio: 'Guardó un ministerio', saveUsuario: 'Guardó un usuario', deleteUsuario: 'Eliminó un usuario', saveConfig: 'Cambió la configuración',
+  confirmarCelular: 'Confirmó un celular para WhatsApp',
+  saveCompromiso: 'Guardó un compromiso pro templo', deleteCompromiso: 'Eliminó un compromiso pro templo',
+  saveAporteTemplo: 'Registró un aporte pro templo', saveAportesTemploLote: 'Registró aportes pro templo', deleteAporteTemplo: 'Eliminó un aporte pro templo',
+  saveProTemplo: 'Cambió los datos del préstamo del templo'
 };
 const CAMPOS = {
   monto: 'Monto', mes: 'Mes', fecha: 'Fecha', miembroId: 'Hermano', conyugeId: 'Cónyuge', miembroId2: 'Cónyuge', categoria: 'Categoría', descripcion: 'Descripción',
   especial: 'Especial', notas: 'Notas', medio: 'Medio', estado: 'Estado', nombre: 'Nombre', ministerioId: 'Ministerio', tipo: 'Tipo', valor: 'Valor', rol: 'Rol',
   celular: 'Celular', email: 'Correo', email2: 'Correo alternativo', activo: 'Activo', archivoId: 'Comprobante', habilitadoDiezmo: 'Habilitado para diezmar', habilitadoDesde: 'Habilitado desde',
   fechaIngreso: 'Fecha de ingreso', fechaBaja: 'Fecha de baja', itemMensual: 'Ítem mensual', presupuestoMensual: 'Presupuesto', presentes: 'Presentes', cuota: 'Cuota',
-  comentarioLider: 'Comentario del líder', comentarioTesorero: 'Comentario del tesorero', pagoMonto: 'Pago', fechaPago: 'Fecha de pago', ministerioIds: 'Ministerios', grupoId: 'Discipulado'
+  comentarioLider: 'Comentario del líder', comentarioTesorero: 'Comentario del tesorero', pagoMonto: 'Pago', fechaPago: 'Fecha de pago', ministerioIds: 'Ministerios', grupoId: 'Discipulado',
+  compromisoId: 'Compromiso', desde: 'Desde', hasta: 'Hasta', movGeneralId: 'Ingreso en la caja', refId: 'Referencia', origen: 'Origen'
 };
 const OP = { crear: 'Creó', editar: 'Editó', borrar: 'Eliminó' };
 const ROL = { admin: 'Administrador', tesorero: 'Tesorero', pastor: 'Pastor', secretaria: 'Secretaría', lider: 'Líder', discipulado: 'Líder de discipulado' };

@@ -299,6 +299,11 @@ var TesoCore = (function () {
       if (t === 'Transferencias') return 'Ítem de ' + nombreDe('Ministerios', r.ministerioId) + ' · ' + labelMes(r.mes);
       if (t === 'Config') return 'Configuración: ' + r.id;
       if (t === 'Inscripciones') return 'Inscripción en ' + nombreDe('Actividades', r.actividadId);
+      if (t === 'CompromisosTemplo' || t === 'AportesTemplo') {
+        var quienT = nombreDe('Miembros', r.miembroId) + (r.conyugeId ? ' y ' + nombreDe('Miembros', r.conyugeId) : '');
+        return (t === 'CompromisosTemplo' ? 'Compromiso pro templo de ' : 'Aporte pro templo de ') + (quienT || '-') + (t === 'AportesTemplo' && r.mes ? ' · ' + labelMes(r.mes) : '');
+      }
+      if (t === 'Miembros' && r.nombre) return r.nombre;
       var e = r.nombre || r.descripcion || r.categoria || r.actividad || r.id;
       if ((t === 'MovimientosGenerales' || t === 'MovimientosMinisterios') && r.fecha) e += ' · ' + r.fecha.split('-').reverse().join('-');
       return String(e).slice(0, 120);
@@ -1958,6 +1963,19 @@ var TesoCore = (function () {
         var aS = String(sale.aniosInactivo || '').split(',');
         patch.aniosInactivo = String(queda.aniosInactivo || '').split(',').filter(function (y) { return y && aS.indexOf(y) >= 0; }).join(',');
       }
+      // ofrenda pro templo: el compromiso y los aportes de la ficha que sale pasan a la que queda
+      ['CompromisosTemplo', 'AportesTemplo'].forEach(function (t) {
+        all(t).forEach(function (x) {
+          var cambio = {};
+          if (x.miembroId === sale.id) cambio.miembroId = queda.id;
+          if (x.conyugeId === sale.id) cambio.conyugeId = queda.id;
+          if (!cambio.miembroId && !cambio.conyugeId) return;
+          var mId = cambio.miembroId || x.miembroId, cId = cambio.conyugeId !== undefined ? cambio.conyugeId : x.conyugeId;
+          if (cId === mId) cambio.conyugeId = '';
+          cambio.actualizadoEn = now;
+          update(t, x.id, cambio);
+        });
+      });
       all('Inscripciones').forEach(function (x) {
         if (x.miembroId !== sale.id) return;
         var dup = all('Inscripciones').filter(function (y) { return y.actividadId === x.actividadId && y.miembroId === queda.id; })[0];
@@ -2026,6 +2044,10 @@ var TesoCore = (function () {
       if (!mb) throw TesoError('Miembro no encontrado');
       if (all('Diezmos').some(function (x) { return x.miembroId === mb.id || x.conyugeId === mb.id; })) {
         throw TesoError(esAdmin(user) ? 'Este miembro tiene diezmos registrados. Márcalo como inactivo en vez de eliminarlo.' : 'Este miembro no se puede eliminar. Márcalo como inactivo.');
+      }
+      var enTemplo = function (x) { return x.miembroId === mb.id || x.conyugeId === mb.id; };
+      if (all('CompromisosTemplo').some(enTemplo) || all('AportesTemplo').some(enTemplo)) {
+        throw TesoError(esAdmin(user) ? 'Este miembro tiene un compromiso con la ofrenda pro templo. Márcalo como inactivo en vez de eliminarlo (o elimina primero su compromiso en Pro templo).' : 'Este miembro no se puede eliminar. Márcalo como inactivo.');
       }
       // Asistencia de cultos: si está en el listado de un ministerio, sus asistencias vuelven a ese integrante;
       // si no, no se elimina (se perdería su historial)

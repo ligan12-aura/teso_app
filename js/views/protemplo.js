@@ -83,7 +83,7 @@ export function render(root, ctx) {
   <section class="grid-2-1">
     <article class="card">
       <header class="card-head"><div><h3>Mes a mes · ${anio}</h3><p class="muted">Lo comprometido y lo que entregaron los hermanos comprometidos cada mes</p></div></header>
-      <div class="chart-box"><canvas id="ch-templo"></canvas></div>
+      ${comps.length || aportes.length ? '<div class="chart-box"><canvas id="ch-templo"></canvas></div>' : emptyState('El gráfico aparecerá cuando agregues comprometidos', 'church')}
     </article>
     <article class="card">
       <header class="card-head"><div><h3>Préstamo</h3><p class="muted">Datos del préstamo de la ampliación</p></div></header>
@@ -153,7 +153,8 @@ export function render(root, ctx) {
   const compPorMes = mesesAnio.map((m) => vigentes(m).reduce((s, c) => s + c.monto, 0));
   const recPorMes = mesesAnio.map((m) => aportes.filter((a) => a.mes === m).reduce((s, a) => s + a.monto, 0));
   const hasta = Math.max(...mesesAnio.map((m, i) => (m <= hoyMes || recPorMes[i] ? i + 1 : 0)), 1);
-  chart(root.querySelector('#ch-templo'), {
+  const canvasT = root.querySelector('#ch-templo');
+  if (canvasT) chart(canvasT, {
     type: 'bar',
     data: { labels: MESES_C.slice(0, hasta), datasets: [
       { label: 'Comprometido', data: compPorMes.slice(0, hasta), backgroundColor: 'rgba(35,57,93,.25)', borderRadius: 5, maxBarThickness: 22, order: 2 },
@@ -162,7 +163,7 @@ export function render(root, ctx) {
     options: {
       interaction: { mode: 'index', intersect: false },
       plugins: { tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${money(c.raw)}` } } },
-      scales: { x: { grid: { display: false } }, y: { ticks: { callback: (v) => moneyShort(v) }, border: { display: false } } }
+      scales: { x: { grid: { display: false } }, y: { beginAtZero: true, suggestedMax: 10000, ticks: { callback: (v) => moneyShort(v), precision: 0 }, border: { display: false } } }
     }
   });
 }

@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { call } from './api.js';
+import { call, isDemo } from './api.js';
 
 // ---------------- Formato ----------------
 const nf = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.MONEDA, maximumFractionDigits: 0 });
@@ -235,8 +235,10 @@ export async function verArchivo(id, titulo = 'Boleta') {
     let f = fileCache.get(id);
     if (!f) { f = await call('getArchivo', { id }); fileCache.set(id, f); }
     // el archivo se arma como Blob con un tipo de la lista permitida (nunca se pega el tipo recibido en el HTML)
-    // (las boletas de ejemplo de la demo son SVG: dentro de <img> no ejecutan nada)
-    const tipo = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/gif', 'image/svg+xml', 'application/pdf'].includes(String(f.mime).toLowerCase()) ? String(f.mime).toLowerCase() : 'application/octet-stream';
+    // mismos tipos que acepta el servidor; las boletas de ejemplo de la demo son SVG (solo en la demo)
+    const permitidos = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/gif', 'application/pdf'];
+    if (isDemo) permitidos.push('image/svg+xml');
+    const tipo = permitidos.includes(String(f.mime).toLowerCase()) ? String(f.mime).toLowerCase() : 'application/octet-stream';
     const bytes = Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0));
     const bUrl = URL.createObjectURL(new Blob([bytes], { type: tipo }));
     const body = wrap.querySelector('.lb-body');
