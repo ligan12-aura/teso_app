@@ -11,6 +11,14 @@ import { verCambiosDe } from './historial.js';
 // Un diezmo cuenta para un hermano si lo dio él o su matrimonio
 export const esDeMiembro = (d, mid) => d.miembroId === mid || d.conyugeId === mid;
 // Cónyuges que diezman juntos (una sola fila): vínculo en ambos sentidos y ninguno marcado "diezman por separado"
+// Diezmo de un matrimonio que hoy diezma por separado: a cada uno se le cuenta la mitad (a quien figura primero,
+// la mitad redondeada hacia arriba, para que las dos partes sumen el monto). El registro no se modifica.
+export const separadoDiezmo = (d, porId) => !!d.conyugeId && [d.miembroId, d.conyugeId].some((id) => porId[id] && porId[id].diezmoSeparado === 'si');
+export function montoPara(d, mid, porId) {
+  if (!separadoDiezmo(d, porId) || (mid !== d.miembroId && mid !== d.conyugeId)) return d.monto;
+  const mitad = Math.floor(d.monto / 2);
+  return mid === d.miembroId ? d.monto - mitad : mitad;
+}
 export const diezmanJuntos = (a, b) => !!a && !!b && a.conyugeId === b.id && b.conyugeId === a.id && a.diezmoSeparado !== 'si' && b.diezmoSeparado !== 'si';
 // Diezmo especial: ingreso extraordinario (herencia, bono…). Entra a la caja pero no a la estadística del diezmo regular
 export const esEspecial = (d) => d.especial === 'si';
@@ -90,6 +98,7 @@ export function resumenDiezmos(data, anio, incluirInactivos = false) {
   data.diezmos.forEach((d) => [d.miembroId, d.conyugeId].filter(Boolean).forEach((id) => { if (!ultimoDe[id] || d.fecha > ultimoDe[id]) ultimoDe[id] = d.fecha; }));
   const mesDe = (d) => d.mes || d.fecha.slice(0, 7);
   const regulares = diezmosRegulares(data);
+  const porIdM = Object.fromEntries(data.miembros.map((x) => [x.id, x]));
   miembros.forEach((m) => {
     const meses = Array(12).fill(0);
     const pareja = Array(12).fill(false);
@@ -97,7 +106,7 @@ export function resumenDiezmos(data, anio, incluirInactivos = false) {
       // cuenta en el mes al que corresponde el diezmo (no en el que se dio)
       if (!esDeMiembro(d, m.id) || !mesDe(d).startsWith(String(anio))) return;
       const i = +mesDe(d).slice(5, 7) - 1;
-      meses[i] += d.monto;
+      meses[i] += montoPara(d, m.id, porIdM);
       if (d.conyugeId) pareja[i] = true;
     });
     // El mes en curso (y el anterior, hasta el día 10) solo cuenta si ya tiene diezmo: ver finEvaluacion
@@ -413,13 +422,14 @@ function diezmoDelMes(ctx, m, mes, { pareja = false } = {}) {
   const nombreDe = Object.fromEntries(data.miembros.map((x) => [x.id, x.nombre]));
   // con cónyuge que diezma junto se ofrece el diezmo del matrimonio; si diezman por separado, cada uno el suyo
   const conyugeFicha = m.conyugeId && data.miembros.find((x) => x.id === m.conyugeId);
+  const porIdModal = Object.fromEntries(data.miembros.map((x) => [x.id, x]));
   const conyuge = diezmanJuntos(m, conyugeFicha) ? conyugeFicha : null;
   // la fecha es cuando se entregó (hoy por defecto); el mes al que corresponde es el de la celda
   const fechaDef = data.hoy;
   return modal({
     title: `${esc(m.nombre)} · ${cap(mesLargo(mes))}`,
     body: `
-      ${regs.length ? `<ul class="diezmo-regs">${regs.map((d) => `<li><span>${d.fecha.slice(0, 7) !== mes ? `Entregado el ${fecha(d.fecha)}` : fecha(d.fecha)}${d.medio ? ` · ${esc(d.medio)}` : ''} ${etiquetaCaja(data, d)}${d.conyugeId ? `<br><small class="muted">💍 Matrimonio: ${esc(nombreDe[d.miembroId] || '')} y ${esc(nombreDe[d.conyugeId] || '')}</small>` : ''}${conyugePareja && !d.conyugeId ? `<br><small class="muted">Diezmo de ${esc(nombreDe[d.miembroId] || '')}</small>` : ''}${d.notas ? `<br><small class="muted">${esc(d.notas)}</small>` : ''}${esEspecial(d) ? ' <span class="tag tag-ambar">Especial</span>' : ''}<br><small class="muted dz-quien">${quienDiezmo(data, d)} <button type="button" class="link-btn" data-hist="${d.id}">Historial</button></small></span><b>${money(d.monto)}</b>${d.archivoId ? `<button type="button" class="chip-btn" data-ver="${d.id}">${icon('receipt', 14)} Comprobante</button>` : ''}<button type="button" class="icon-btn sm" data-editar="${d.id}" title="Corregir" aria-label="Corregir">${icon('edit', 15)}</button><button type="button" class="icon-btn sm danger" data-borrar="${d.id}" title="Eliminar">${icon('trash', 15)}</button></li>`).join('')}</ul>
+      ${regs.length ? `<ul class="diezmo-regs">${regs.map((d) => `<li><span>${d.fecha.slice(0, 7) !== mes ? `Entregado el ${fecha(d.fecha)}` : fecha(d.fecha)}${d.medio ? ` · ${esc(d.medio)}` : ''} ${etiquetaCaja(data, d)}${d.conyugeId ? `<br><small class="muted">💍 Matrimonio: ${esc(nombreDe[d.miembroId] || '')} y ${esc(nombreDe[d.conyugeId] || '')}${separadoDiezmo(d, porIdModal) ? ` · como hoy diezman por separado, a cada uno se le cuenta la mitad (${money(montoPara(d, d.miembroId, porIdModal))} y ${money(montoPara(d, d.conyugeId, porIdModal))})` : ''}</small>` : ''}${conyugePareja && !d.conyugeId ? `<br><small class="muted">Diezmo de ${esc(nombreDe[d.miembroId] || '')}</small>` : ''}${d.notas ? `<br><small class="muted">${esc(d.notas)}</small>` : ''}${esEspecial(d) ? ' <span class="tag tag-ambar">Especial</span>' : ''}<br><small class="muted dz-quien">${quienDiezmo(data, d)} <button type="button" class="link-btn" data-hist="${d.id}">Historial</button></small></span><b>${money(d.monto)}</b>${d.archivoId ? `<button type="button" class="chip-btn" data-ver="${d.id}">${icon('receipt', 14)} Comprobante</button>` : ''}<button type="button" class="icon-btn sm" data-editar="${d.id}" title="Corregir" aria-label="Corregir">${icon('edit', 15)}</button><button type="button" class="icon-btn sm danger" data-borrar="${d.id}" title="Eliminar">${icon('trash', 15)}</button></li>`).join('')}</ul>
         <p class="muted small">Total del mes: <b>${money(regs.reduce((a, d) => a + d.monto, 0))}</b>. Puedes agregar otro diezmo abajo o corregir uno con ${icon('edit', 12)}.</p>` : '<p class="muted">Sin diezmos registrados este mes.</p>'}
       <div class="note" data-editando hidden>${icon('edit', 16)}<span>Corrigiendo el diezmo del <b data-ed-fecha></b>. <button type="button" class="link-btn" data-cancelar-ed>Cancelar corrección</button></span></div>
       <div class="form-row">

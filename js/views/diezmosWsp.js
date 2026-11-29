@@ -2,7 +2,7 @@
 // (un matrimonio recibe un solo resumen, en el celular de cada uno). La página arma el mensaje y abre WhatsApp
 // con el texto listo: quien envía es la persona de tesorería, desde su propio WhatsApp.
 import { icon, esc, money, modal, toast, sinTildes, coincide } from '../ui.js';
-import { resumenDiezmos, esDeMiembro, esEspecial, diezmosRegulares, finEvaluacion } from './diezmos.js';
+import { resumenDiezmos, esDeMiembro, esEspecial, diezmosRegulares, finEvaluacion, montoPara } from './diezmos.js';
 import { editarMiembro } from './miembros.js';
 import { call, isDemo } from '../api.js';
 
@@ -92,6 +92,7 @@ export function filasReporte(data, anio) {
   const especiales = data.diezmos.filter(esEspecial);
   const mesDe = (d) => d.mes || d.fecha.slice(0, 7);
   const delAnio = (d) => mesDe(d).startsWith(String(anio));
+  const porIdM = Object.fromEntries(data.miembros.map((m) => [m.id, m]));
   const lista = Object.values(porMiembro).filter((x) => x.habilitado && x.m.estado === 'activo' && !x.inactivoAnio && (x.enPeriodo || x.total > 0));
   const enLista = new Set(lista.map((x) => x.m.id));
   const usados = new Set();
@@ -105,11 +106,13 @@ export function filasReporte(data, anio) {
     const ids = pareja ? [x.m.id, pareja.m.id] : [x.m.id];
     const es = (d) => ids.some((id) => esDeMiembro(d, id));
     const meses = Array(12).fill(0);
-    regulares.filter((d) => delAnio(d) && es(d)).forEach((d) => { meses[+mesDe(d).slice(5, 7) - 1] += d.monto; });
+    // una persona sola: el diezmo de un matrimonio que hoy diezma por separado le cuenta la mitad
+    const monto = (d) => (pareja ? d.monto : montoPara(d, x.m.id, porIdM));
+    regulares.filter((d) => delAnio(d) && es(d)).forEach((d) => { meses[+mesDe(d).slice(5, 7) - 1] += monto(d); });
     const personas = pareja ? [x.m, pareja.m] : [x.m];
     const desde = pareja ? Math.min(x.activoDesde, pareja.activoDesde) : x.activoDesde;
     // especiales: también solo desde que es miembro o está habilitado para diezmar
-    const esp = especiales.filter((d) => delAnio(d) && es(d) && +mesDe(d).slice(5, 7) - 1 >= (desde || 0)).reduce((a, d) => a + d.monto, 0);
+    const esp = especiales.filter((d) => delAnio(d) && es(d) && +mesDe(d).slice(5, 7) - 1 >= (desde || 0)).reduce((a, d) => a + monto(d), 0);
     filas.push({
       id: ids.join('+'),
       nombre: personas.map((p) => p.nombre).join(' y '),
