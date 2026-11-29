@@ -10,6 +10,8 @@ import { verCambiosDe } from './historial.js';
 
 // Un diezmo cuenta para un hermano si lo dio él o su matrimonio
 export const esDeMiembro = (d, mid) => d.miembroId === mid || d.conyugeId === mid;
+// Cónyuges que diezman juntos (una sola fila): vínculo en ambos sentidos y ninguno marcado "diezman por separado"
+export const diezmanJuntos = (a, b) => !!a && !!b && a.conyugeId === b.id && b.conyugeId === a.id && a.diezmoSeparado !== 'si' && b.diezmoSeparado !== 'si';
 // Diezmo especial: ingreso extraordinario (herencia, bono…). Entra a la caja pero no a la estadística del diezmo regular
 export const esEspecial = (d) => d.especial === 'si';
 export const diezmosRegulares = (data) => data.diezmos.filter((d) => !esEspecial(d));
@@ -22,7 +24,7 @@ export function filasDiezmantes(miembros) {
   activos.forEach((m) => {
     if (usados.has(m.id)) return;
     const c = m.conyugeId && porId[m.conyugeId];
-    if (c && c.conyugeId === m.id && c.estado === 'activo') {
+    if (c && diezmanJuntos(m, c) && c.estado === 'activo') {
       usados.add(m.id); usados.add(c.id);
       filas.push({ id: m.id, conyugeId: c.id, nombre: `${m.nombre} y ${c.nombre}`, matrimonio: true });
     } else {
@@ -199,7 +201,7 @@ export function render(root, ctx) {
     if (vistos.has(x.m.id)) return;
     vistos.add(x.m.id);
     const c = x.m.conyugeId && porMiembro[x.m.conyugeId];
-    if (c && c.m.conyugeId === x.m.id && noDiezmaron.includes(c)) { vistos.add(c.m.id); noDiezmaronFilas.push({ id: x.m.id, nombre: `${x.m.nombre} y ${c.m.nombre}`, cat: x.cat }); }
+    if (c && diezmanJuntos(x.m, c.m) && noDiezmaron.includes(c)) { vistos.add(c.m.id); noDiezmaronFilas.push({ id: x.m.id, nombre: `${x.m.nombre} y ${c.m.nombre}`, cat: x.cat }); }
     else noDiezmaronFilas.push({ id: x.m.id, nombre: x.m.nombre, cat: x.cat });
   });
 
@@ -216,7 +218,7 @@ export function render(root, ctx) {
     if (usadosT.has(x.m.id)) return;
     usadosT.add(x.m.id);
     const c = x.m.conyugeId && porMiembro[x.m.conyugeId];
-    if (c && c.habilitado && c.m.conyugeId === x.m.id && !usadosT.has(c.m.id)) {
+    if (c && c.habilitado && diezmanJuntos(x.m, c.m) && !usadosT.has(c.m.id)) {
       usadosT.add(c.m.id);
       // meses del matrimonio: sus diezmos juntos (el del matrimonio se suma una vez)
       const meses = Array(12).fill(0), pareja = Array(12).fill(false);
@@ -409,7 +411,9 @@ function diezmoDelMes(ctx, m, mes, { pareja = false } = {}) {
   const conyugePareja = pareja && m.conyugeId ? m.conyugeId : '';
   const regs = data.diezmos.filter((d) => (esDeMiembro(d, m.id) || (conyugePareja && esDeMiembro(d, conyugePareja))) && (d.mes || d.fecha.slice(0, 7)) === mes).sort((a, b) => a.fecha.localeCompare(b.fecha));
   const nombreDe = Object.fromEntries(data.miembros.map((x) => [x.id, x.nombre]));
-  const conyuge = m.conyugeId && data.miembros.find((x) => x.id === m.conyugeId);
+  // con cónyuge que diezma junto se ofrece el diezmo del matrimonio; si diezman por separado, cada uno el suyo
+  const conyugeFicha = m.conyugeId && data.miembros.find((x) => x.id === m.conyugeId);
+  const conyuge = diezmanJuntos(m, conyugeFicha) ? conyugeFicha : null;
   // la fecha es cuando se entregó (hoy por defecto); el mes al que corresponde es el de la celda
   const fechaDef = data.hoy;
   return modal({

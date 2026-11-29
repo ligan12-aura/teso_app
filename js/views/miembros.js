@@ -106,7 +106,7 @@ export function render(root, ctx) {
         const anios = aniosInactivo(m);
         const otrosAnios = anios.filter((y) => String(y) !== anioHoy || m.estado !== 'activo');
         return `<tr class="${!activoHoy(m, hoy) ? 'inactive' : ''}">
-          <td><b>${esc(m.nombre)}</b>${m.estadoCivil ? ` <small class="muted">· ${estadoCivilTexto(m.estadoCivil)}</small>` : ''}${m.rut ? `<br><small class="muted">RUT ${esc(m.rut)}</small>` : ''}${m.conyugeId && nombreDe[m.conyugeId] ? `<br><small class="pareja-tag">💍 Matrimonio con ${esc(nombreDe[m.conyugeId])}</small>` : ''}${m.estado === 'activo' && m.terceraEdad === 'si' ? '<br><span class="tag tag-ambar">Tercera edad</span>' : ''}${m.habilitadoDiezmo === 'no' ? '<br><span class="tag tag-gris">No habilitado para diezmar</span>' : ''}${m.notas ? `<br><small class="muted">${esc(m.notas)}</small>` : ''}</td>
+          <td><b>${esc(m.nombre)}</b>${m.estadoCivil ? ` <small class="muted">· ${estadoCivilTexto(m.estadoCivil)}</small>` : ''}${m.rut ? `<br><small class="muted">RUT ${esc(m.rut)}</small>` : ''}${m.conyugeId && nombreDe[m.conyugeId] ? `<br><small class="pareja-tag">💍 Matrimonio con ${esc(nombreDe[m.conyugeId])}${m.diezmoSeparado === 'si' ? ' · diezman por separado' : ''}</small>` : ''}${m.estado === 'activo' && m.terceraEdad === 'si' ? '<br><span class="tag tag-ambar">Tercera edad</span>' : ''}${m.habilitadoDiezmo === 'no' ? '<br><span class="tag tag-gris">No habilitado para diezmar</span>' : ''}${m.notas ? `<br><small class="muted">${esc(m.notas)}</small>` : ''}</td>
           <td>${m.estado === 'activo' && !activoHoy(m, hoy) ? `<span class="badge st-open">Inactivo en ${anioHoy}</span>` : m.estado === 'activo' ? `<span class="badge st-ok">Activo</span>${m.fechaIngreso ? `<br><small class="muted">desde ${fecha(m.fechaIngreso)}</small>` : ''}` : m.estado === 'fallecido' ? `<span class="badge st-open">Fallecido</span><br><small class="muted">${fecha(m.fechaBaja)}</small>` : m.estado === 'trasladado' ? `<span class="badge st-obs">Trasladado</span><br><small class="muted">${m.trasladoA ? `a ${esc(m.trasladoA)} · ` : ''}${fecha(m.fechaBaja)}</small>` : `<span class="badge st-open">Inactivo</span>${m.fechaBaja ? `<br><small class="muted">desde ${fecha(m.fechaBaja)}</small>` : ''}`}${otrosAnios.length ? `<br><small class="muted" title="Años en que estuvo inactivo">inactivo en ${otrosAnios.join(', ')}</small>` : ''}</td>
           <td class="nowrap">${m.fechaNacimiento ? `${fecha(m.fechaNacimiento)}<br><small class="muted">${e} años</small>` : '<span class="falta">—</span>'}</td>
           <td class="nowrap">${m.celular ? `<a class="link" href="tel:${esc(m.celular.replace(/[^\d+]/g, ''))}">${esc(m.celular)}</a>` : '<span class="falta">—</span>'}</td>
@@ -174,7 +174,8 @@ export function editarMiembro(ctx, m = null) {
         <label class="field"><span>Correo</span><input type="email" name="email" placeholder="nombre@correo.cl" value="${esc(m?.email || '')}"></label>
       </div>
       <label class="field"><span>Domicilio</span><input name="domicilio" placeholder="Calle, número, comuna" value="${esc(m?.domicilio || '')}"></label>
-      <label class="field"><span>💍 Cónyuge (diezman como matrimonio)</span><select name="conyugeId"><option value="">— Sin cónyuge registrado —</option>${[...ctx.data.miembros].filter((x) => x.id !== m?.id).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((x) => `<option value="${x.id}" ${x.id === m?.conyugeId ? 'selected' : ''}>${esc(x.nombre)}${x.conyugeId && x.conyugeId !== m?.id ? ' (ya tiene cónyuge)' : ''}${x.estado !== 'activo' ? ` · ${x.estado}` : ''}</option>`).join('')}</select></label>
+      <label class="field"><span>💍 Cónyuge</span><select name="conyugeId"><option value="">— Sin cónyuge registrado —</option>${[...ctx.data.miembros].filter((x) => x.id !== m?.id).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((x) => `<option value="${x.id}" ${x.id === m?.conyugeId ? 'selected' : ''}>${esc(x.nombre)}${x.conyugeId && x.conyugeId !== m?.id ? ' (ya tiene cónyuge)' : ''}${x.estado !== 'activo' ? ` · ${x.estado}` : ''}</option>`).join('')}</select></label>
+      <label class="check" data-juntos ${m?.conyugeId ? '' : 'hidden'}><input type="checkbox" name="diezmanJuntos" ${m?.diezmoSeparado === 'si' ? '' : 'checked'}> <span>Diezman juntos como matrimonio<br><small class="muted">Desmárcalo si cada uno entrega su propio diezmo: siguen registrados como cónyuges, pero en Diezmos y en el reporte por WhatsApp aparecen por separado.</small></span></label>
       <label class="field"><span>Habilitado para diezmar</span><select name="habilitadoDiezmo"><option value="si" ${m?.habilitadoDiezmo !== 'no' ? 'selected' : ''}>Sí · trabaja o tiene ingresos</option><option value="no" ${m?.habilitadoDiezmo === 'no' ? 'selected' : ''}>No · estudiante o sin ingresos</option></select><small class="hint">Los no habilitados no se cuentan en la estadística de diezmos.</small></label>
       <label class="field" data-hab-desde ${m?.habilitadoDiezmo === 'no' ? 'hidden' : ''}><span>Habilitado desde <small class="muted">(opcional)</small></span><input type="date" name="habilitadoDesde" value="${esc(m?.habilitadoDesde || '')}" max="${ctx.data.hoy}"><small class="hint">En los diezmos y en su resumen por WhatsApp cuenta desde esta fecha (por ejemplo, desde que empezó a trabajar). Vacío: desde que es miembro.</small></label>
       <label class="field"><span>Notas</span><input name="notas" maxlength="300" value="${esc(m?.notas || '')}"></label>
@@ -227,6 +228,10 @@ export function editarMiembro(ctx, m = null) {
       };
       f.conyugeId.addEventListener('change', syncConyuge);
       syncConyuge();
+      // la casilla "diezman juntos" solo tiene sentido con cónyuge
+      const syncJuntos = () => { f.querySelector('[data-juntos]').hidden = !f.conyugeId.value; };
+      f.conyugeId.addEventListener('change', syncJuntos);
+      syncJuntos();
       // con cónyuge registrado el estado civil es casado (no se puede cambiar mientras tenga cónyuge)
       const syncCivil = () => {
         const cy = ctx.data.miembros.find((x) => x.id === f.conyugeId.value);
@@ -263,6 +268,8 @@ export function editarMiembro(ctx, m = null) {
       if (d.rut && rutNormal(d.rut) === null) throw new Error('Revisa el RUT: el dígito verificador no calza');
       // solo cuenta si la casilla está a la vista (traslado de alguien con cónyuge activo)
       d.trasladarConyuge = !f.querySelector('[data-traslado-conyuge]').hidden && f.trasladarConyuge.checked;
+      d.diezmoSeparado = d.conyugeId && !f.diezmanJuntos.checked ? 'si' : '';
+      delete d.diezmanJuntos;
       const r = await call('saveMiembro', d);
       const enl = r?.enlazados?.length ? ` · enlazado en el listado (${r.enlazados.join(', ')})` : '';
       toast((m ? 'Ficha actualizada' : 'Miembro agregado') + enl + (r?.conyugeTrasladado ? ` · también se trasladó ${r.conyugeTrasladado}` : '') + (r?.conyugeViudo ? ` · ${r.conyugeViudo} quedó como viudo/a` : ''));

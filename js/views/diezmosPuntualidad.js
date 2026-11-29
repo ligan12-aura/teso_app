@@ -93,7 +93,7 @@ export function puntualidad(data, regulares) {
     if (vistos.has(m.id)) return;
     vistos.add(m.id);
     const c = m.conyugeId && porId[m.conyugeId];
-    if (c && c.conyugeId === m.id && sinPrev.includes(c)) { vistos.add(c.id); pendientesPrev.push({ id: m.id, nombre: `${m.nombre} y ${c.nombre}` }); }
+    if (c && c.conyugeId === m.id && m.diezmoSeparado !== 'si' && c.diezmoSeparado !== 'si' && sinPrev.includes(c)) { vistos.add(c.id); pendientesPrev.push({ id: m.id, nombre: `${m.nombre} y ${c.nombre}` }); }
     else pendientesPrev.push({ id: m.id, nombre: m.nombre });
   });
   const importados = !!meses.length && regulares.some((d) => !conFechaReal(d) && d.mes >= meses[0] && d.mes <= hasta);

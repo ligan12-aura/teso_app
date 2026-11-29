@@ -23,7 +23,7 @@ var TesoCore = (function () {
     Rendiciones: ['id', 'ministerioId', 'mes', 'estado', 'comentarioLider', 'fechaEnvio', 'comentarioTesorero', 'fechaRevision', 'revisadoPor'],
     Transferencias: ['id', 'ministerioId', 'mes', 'monto', 'fecha', 'movGeneralId', 'movMinisterioId', 'creadoPor', 'creadoEn'],
     Config: ['id', 'valor'],
-    Miembros: ['id', 'nombre', 'estado', 'fechaNacimiento', 'celular', 'email', 'domicilio', 'notas', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'conyugeId', 'fechaBaja', 'habilitadoDiezmo', 'fechaIngreso', 'estadoCivil', 'trasladoA', 'rut', 'habilitadoDesde', 'terceraEdad', 'aniosInactivo', 'celularPor', 'celularEn', 'celularRevisar'],
+    Miembros: ['id', 'nombre', 'estado', 'fechaNacimiento', 'celular', 'email', 'domicilio', 'notas', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'conyugeId', 'fechaBaja', 'habilitadoDiezmo', 'fechaIngreso', 'estadoCivil', 'trasladoA', 'rut', 'habilitadoDesde', 'terceraEdad', 'aniosInactivo', 'celularPor', 'celularEn', 'celularRevisar', 'diezmoSeparado'],
     Diezmos: ['id', 'miembroId', 'fecha', 'mes', 'monto', 'medio', 'notas', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'movGeneralId', 'conyugeId', 'refId', 'archivoId', 'especial'],
     // Listado propio de un ministerio (p. ej. jóvenes): pueden o no ser miembros de la iglesia
     // En un ministerio "por matrimonio" (p. ej. Familia) cada integrante es un matrimonio: miembroId2 / nombre2 = su cónyuge
@@ -1872,6 +1872,15 @@ var TesoCore = (function () {
         r = insert('Miembros', Object.assign(d, { id: uid(), creadoEn: now, actualizadoEn: now, conyugeId: '' }));
       }
       if (p.conyugeId !== undefined) r = vincularConyuge(r.id, p.conyugeId);
+      // matrimonio que diezma por separado: siguen como cónyuges, pero sus diezmos van cada uno por su lado
+      // (se guarda en los dos para que la ficha de cualquiera diga lo mismo)
+      if (p.diezmoSeparado !== undefined) {
+        var sep = toBool(p.diezmoSeparado) || p.diezmoSeparado === 'si' ? 'si' : '';
+        if (!r.conyugeId) sep = '';
+        if (String(r.diezmoSeparado || '') !== sep) r = update('Miembros', r.id, { diezmoSeparado: sep });
+        var cyS = r.conyugeId && find('Miembros', r.conyugeId);
+        if (cyS && cyS.conyugeId === r.id && String(cyS.diezmoSeparado || '') !== sep) update('Miembros', cyS.id, { diezmoSeparado: sep });
+      }
       // al registrar un fallecimiento, su cónyuge (si estaba casado) queda viudo/a
       var conyugeViudo = '';
       if (r.estado === 'fallecido' && (!p.id || previo.estado !== 'fallecido') && r.conyugeId) {

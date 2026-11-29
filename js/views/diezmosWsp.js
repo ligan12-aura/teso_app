@@ -100,7 +100,7 @@ export function filasReporte(data, anio) {
     if (usados.has(x.m.id)) return;
     usados.add(x.m.id);
     const c = x.m.conyugeId && porMiembro[x.m.conyugeId];
-    const pareja = c && c.m.conyugeId === x.m.id && enLista.has(c.m.id) && !usados.has(c.m.id) ? c : null;
+    const pareja = c && c.m.conyugeId === x.m.id && x.m.diezmoSeparado !== 'si' && c.m.diezmoSeparado !== 'si' && enLista.has(c.m.id) && !usados.has(c.m.id) ? c : null;
     if (pareja) usados.add(pareja.m.id);
     const ids = pareja ? [x.m.id, pareja.m.id] : [x.m.id];
     const es = (d) => ids.some((id) => esDeMiembro(d, id));
