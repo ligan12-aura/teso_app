@@ -258,12 +258,24 @@ var TesoCore = (function () {
     var registro = null;
     var NO_REGISTRAR = { id: 1, salt: 1, hash: 1, sesionDesde: 1, creadoEn: 1, creadoPor: 1, actualizadoEn: 1, actualizadoPor: 1 };
     var CLAVES = ['nombre', 'descripcion', 'tipo', 'categoria', 'monto', 'mes', 'fecha', 'estado', 'miembroId', 'conyugeId', 'ministerioId', 'rol', 'valor'];
-    var MAX_DETALLE = 40;
+    var MAX_DETALLE = 40, MAX_IDS = 3000;
+    // Asistencia, visitas y discipulados: solo los ven quienes tienen acceso a Asistencia (no el tesorero)
+    var TABLAS_ASISTENCIA = { Asistencias: 1, AsistenciasMinisterios: 1, Visitas: 1, GruposHogar: 1, PersonasHogar: 1, AsistenciasHogar: 1 };
+    function limpiarCambios(rol, lista) {
+      if (ASISTENCIA.indexOf(rol) >= 0) return lista;
+      return lista.map(function (c) {
+        var det = (c.detalle || []).filter(function (d) { return !TABLAS_ASISTENCIA[d.tabla]; });
+        if (det.length === (c.detalle || []).length) return c;
+        var quitados = (c.detalle || []).length - det.length;
+        return Object.assign({}, c, { detalle: det, n: Math.max(0, (c.n || 0) - quitados), ids: (c.ids || []).filter(function (id) { return det.some(function (d) { return d.id === id; }); }) });
+      }).filter(function (c) { return c.detalle.length > 0; });
+    }
     function nombreDe(t, id) { var r = id && cargar(t).porId[String(id)]; return r ? r.nombre : ''; }
     function valorLegible(k, v) {
       if (v === undefined || v === null) v = '';
       if ((k === 'miembroId' || k === 'conyugeId' || k === 'miembroId2') && v) v = nombreDe('Miembros', v) || v;
       else if (k === 'ministerioId' && v) v = nombreDe('Ministerios', v) || v;
+      else if (k === 'ministerioIds' && v) v = String(v).split(',').map(function (x) { x = x.trim(); return nombreDe('Ministerios', x) || x; }).filter(Boolean).join(', ');
       else if (k === 'grupoId' && v) v = nombreDe('GruposHogar', v) || v;
       v = String(v);
       return v.length > 80 ? v.slice(0, 79) + '\u2026' : v;
@@ -296,13 +308,14 @@ var TesoCore = (function () {
         });
       }
       registro.n++;
+      if (registro.ids.length < MAX_IDS && registro.ids.indexOf(String(r.id)) < 0) registro.ids.push(String(r.id));
       if (registro.detalle.length < MAX_DETALLE) registro.detalle.push({ tabla: t, id: String(r.id), op: op, etiqueta: etiquetaDe(t, r), campos: campos.slice(0, 15) });
     }
     function guardarRegistro(action) {
       if (!registro || !registro.n) return;
       store.insert('_cambios', {
         id: uid(), t: env.now(), usuarioId: registro.usuarioId, usuario: registro.usuario, rol: registro.rol,
-        accion: action, n: registro.n, detalle: registro.detalle
+        accion: action, n: registro.n, detalle: registro.detalle, ids: registro.ids
       });
       // donde los registros sí se cargan (modo demo) se guardan solo los más recientes
       var cs = store.read('_cambios');
@@ -310,10 +323,12 @@ var TesoCore = (function () {
     }
     function getCambios(user, p) {
       var lista = store.read('_cambios');
-      if (p.registro) lista = lista.filter(function (x) { return (x.detalle || []).some(function (d) { return d.id === String(p.registro); }); });
-      if (p.antesDe) lista = lista.filter(function (x) { return String(x.t) < String(p.antesDe); });
+      if (p.registro) lista = lista.filter(function (x) { return (x.ids || []).indexOf(String(p.registro)) >= 0 || (x.detalle || []).some(function (d) { return d.id === String(p.registro); }); });
+      // páginas por (fecha, id): no se salta registros con la misma fecha en el corte
+      if (p.antesDe) lista = lista.filter(function (x) { return String(x.t) < String(p.antesDe) || (String(x.t) === String(p.antesDe) && String(x.id) < String(p.antesId || '')); });
       var lim = Math.min(Math.max(Number(p.limite) || 100, 1), 500);
-      return { cambios: lista.slice().sort(function (a, b) { return String(b.t).localeCompare(String(a.t)); }).slice(0, lim) };
+      lista = lista.slice().sort(function (a, b) { return String(b.t).localeCompare(String(a.t)) || String(b.id).localeCompare(String(a.id)); }).slice(0, lim);
+      return { cambios: limpiarCambios(user.rol, lista), leidos: lista.length };
     }
     function uid() { return String(env.uuid()).replace(/-/g, '').slice(0, 14); }
 
@@ -1530,10 +1545,10 @@ var TesoCore = (function () {
       });
       return { creados: creados.length, diezmosIdentificados: identificados };
     }
-    function movGeneralManual(id) {
+    function movGeneralManual(id, paraBorrar) {
       var mov = find('MovimientosGenerales', id);
       if (!mov) throw TesoError('Movimiento no encontrado');
-      if (mov.origen === 'aporte') throw TesoError('Esta transferencia a un ministerio no se edita: anúlala (botón Anular) y regístrala de nuevo.');
+      if (mov.origen === 'aporte') throw TesoError(paraBorrar ? 'Esta es una transferencia a un ministerio: para quitarla usa Anular (el basurero del movimiento en Tesorería), que borra también el ingreso del ministerio.' : 'Esta transferencia a un ministerio no se edita: anúlala (botón Anular) y regístrala de nuevo.');
       if (mov.origen === 'transferencia') throw TesoError('Este movimiento es la transferencia de un ítem; anúlalo desde el detalle del ministerio (botón Anular en el panel de rendición).');
       if (mov.origen === 'diezmo') throw TesoError('Este ingreso corresponde a un diezmo registrado por hermano; corrígelo o elimínalo en el apartado Diezmos.');
       if (mov.origen === 'cuota') throw TesoError('Este ingreso es el pago de una cuota: anúlalo desde la actividad (Tesorería → Actividades).');
@@ -1576,7 +1591,7 @@ var TesoCore = (function () {
       return update('MovimientosGenerales', mov.id, Object.assign(d, { archivoId: archivoId, actualizadoEn: env.now() }));
     }
     function deleteMovGeneral(user, p) {
-      var mov = movGeneralManual(p.id);
+      var mov = movGeneralManual(p.id, true);
       borrarArchivo(mov.archivoId);
       remove('MovimientosGenerales', mov.id);
       // los diezmos por hermano de ese culto se conservan, sin vínculo
@@ -2418,8 +2433,8 @@ var TesoCore = (function () {
       var usado = Object.keys(TABLES).some(function (t) {
         if (t === 'Usuarios') return false;
         var cols = TABLES[t];
-        if (cols.indexOf('creadoPor') < 0 && cols.indexOf('revisadoPor') < 0) return false;
-        return all(t).some(function (r) { return r.creadoPor === u.id || r.revisadoPor === u.id; });
+        if (cols.indexOf('creadoPor') < 0 && cols.indexOf('revisadoPor') < 0 && cols.indexOf('actualizadoPor') < 0) return false;
+        return all(t).some(function (r) { return r.creadoPor === u.id || r.revisadoPor === u.id || r.actualizadoPor === u.id; });
       });
       if (usado) throw TesoError('Tiene registros hechos con su usuario: desmarca “Usuario activo” para quitarle el acceso y así se conserva quién registró cada cosa.');
       remove('Usuarios', u.id);
@@ -2533,7 +2548,7 @@ var TesoCore = (function () {
         if (user && user.debeCambiarPass && !a.pending) throw TesoError('Debes cambiar tu contraseña antes de continuar', 'CHANGE_PASS');
         if (a.role && a.role.indexOf(user.rol) < 0) throw TesoError('No tienes permiso para esta acción', 'FORBIDDEN');
         // las modificaciones quedan registradas con el usuario que las hizo
-        if (a.write && user) registro = { usuarioId: user.id, usuario: user.nombre, rol: user.rol, detalle: [], n: 0 };
+        if (a.write && user) registro = { usuarioId: user.id, usuario: user.nombre, rol: user.rol, detalle: [], ids: [], n: 0 };
         var data = a.fn(user, payload || {});
         guardarRegistro(action);
         registro = null;
@@ -2553,6 +2568,8 @@ var TesoCore = (function () {
     return {
       handle: handle,
       isWrite: function (a) { return !!(ACTIONS[a] && ACTIONS[a].write); },
+      // historial leído aparte por el servidor (teso_cambios): se quita lo que ese rol no puede ver
+      limpiarCambios: limpiarCambios,
       // Uso interno del servidor (no accesible desde la página)
       interno: {
         // Quien tiene cónyuge registrado (vínculo en ambos sentidos) queda casado; "conviviente" ya no existe:

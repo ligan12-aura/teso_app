@@ -330,17 +330,22 @@ Deno.serve(async (req) => {
         },
         limites: crearLimites(alm.store)
       });
-      const yo = core.handle('me', {}, body.token);
-      if (!yo.ok) return json(yo);
-      if (['admin', 'tesorero', 'pastor'].indexOf(yo.data.user.rol) < 0) return json({ ok: false, error: 'No tienes permiso para esta acción', code: 'FORBIDDEN' });
+      // Core revisa la sesión, el rol y la contraseña pendiente igual que en cualquier acción
+      const chequeo = core.handle('getCambios', {}, body.token);
+      if (!chequeo.ok) return json(chequeo);
+      const rol = core.handle('me', {}, body.token).data.user.rol;
       const p = body.payload || {};
       const { data, error } = await supa.rpc('teso_cambios', {
         limite: Math.min(Math.max(Number(p.limite) || 100, 1), 500),
         registro: p.registro ? String(p.registro).slice(0, 64) : null,
-        antes_de: p.antesDe ? String(p.antesDe).slice(0, 40) : null
+        antes_de: p.antesDe ? String(p.antesDe).slice(0, 40) : null,
+        antes_id: p.antesId ? String(p.antesId).slice(0, 40) : null
       });
       if (error) throw new Error(error.message);
-      return json({ ok: true, data: { cambios: data || [] } });
+      // de vez en cuando se borran los registros de más de 3 años
+      if (!p.antesDe && Math.random() < 0.1) supa.rpc('teso_limpiar_cambios', { anios: 3 }).then(() => {}, () => {});
+      const lista = data || [];
+      return json({ ok: true, data: { cambios: core.limpiarCambios(rol, lista), leidos: lista.length } });
     } catch (e) {
       console.error(action, e && e.stack ? e.stack : e);
       return json({ ok: false, error: 'No se pudo leer el historial de cambios. Intenta de nuevo en unos minutos.', code: 'ERR' });

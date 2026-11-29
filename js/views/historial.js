@@ -28,7 +28,7 @@ const CAMPOS = {
   comentarioLider: 'Comentario del líder', comentarioTesorero: 'Comentario del tesorero', pagoMonto: 'Pago', fechaPago: 'Fecha de pago', ministerioIds: 'Ministerios', grupoId: 'Discipulado'
 };
 const OP = { crear: 'Creó', editar: 'Editó', borrar: 'Eliminó' };
-const ROL = { admin: 'Administrador', tesorero: 'Tesorero', pastor: 'Pastor', secretaria: 'Secretaría', lider: 'Líder' };
+const ROL = { admin: 'Administrador', tesorero: 'Tesorero', pastor: 'Pastor', secretaria: 'Secretaría', lider: 'Líder', discipulado: 'Líder de discipulado' };
 const nombreCampo = (k) => CAMPOS[k] || k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()).replace(/ Id$/, '');
 const cuando = (t) => { const d = new Date(t); const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return `${fecha(local)}, ${d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false })}`; };
 export const accionTexto = (a) => ACCIONES[a] || 'Modificó datos';
@@ -65,7 +65,7 @@ const filaHtml = (c) => `
 
 // Pestaña de Configuración: todos los cambios, los más recientes primero
 export function renderHistorial(body, ctx) {
-  const st = { lista: [], fin: false, q: '', usuario: '' };
+  const st = { lista: [], fin: false, q: '', usuario: '', corte: null };
   body.innerHTML = `
   <article class="card">
     <header class="card-head wrap"><div><h3>Historial de cambios</h3><p class="muted">Cada modificación queda registrada con el usuario que la hizo, la fecha y lo que cambió (antes → después). Se registra desde el 28 de noviembre de 2026.</p></div></header>
@@ -75,6 +75,7 @@ export function renderHistorial(body, ctx) {
     </div>
     <div data-hl><p class="muted small">Cargando…</p></div>
     <div class="hc-mas"><button class="btn btn-ghost btn-sm" data-hm hidden>Cargar más antiguos</button></div>
+    <p class="muted small" data-hnota hidden>La búsqueda y el filtro revisan los cambios ya cargados: para buscar más atrás, presiona «Cargar más antiguos».</p>
   </article>`;
   const cont = body.querySelector('[data-hl]'), mas = body.querySelector('[data-hm]'), selU = body.querySelector('[data-hu]');
   const pintar = () => {
@@ -83,16 +84,19 @@ export function renderHistorial(body, ctx) {
       (!q || coincide(`${c.usuario} ${accionTexto(c.accion)} ${(c.detalle || []).map((d) => `${d.etiqueta} ${(d.campos || []).flat().join(' ')}`).join(' ')}`, q)));
     cont.innerHTML = vis.length ? `<div class="hc-lista">${vis.map(filaHtml).join('')}</div>` : emptyState(st.lista.length ? 'Ningún cambio coincide con la búsqueda' : 'Aún no hay cambios registrados', 'clock');
     mas.hidden = st.fin;
+    body.querySelector('[data-hnota]').hidden = st.fin || !(st.q || st.usuario);
     const us = [...new Set(st.lista.map((c) => c.usuario).filter(Boolean))].sort();
     selU.innerHTML = `<option value="">Todos los usuarios</option>${us.map((u) => `<option ${u === st.usuario ? 'selected' : ''}>${esc(u)}</option>`).join('')}`;
   };
   const cargar = async () => {
     mas.disabled = true;
     try {
-      const ult = st.lista[st.lista.length - 1];
-      const { cambios } = await call('getCambios', { limite: 100, antesDe: ult ? ult.t : '' });
+      // la página sigue desde el último leído (fecha e id), aunque algunos no se muestren a este rol
+      const { cambios, leidos } = await call('getCambios', { limite: 100, antesDe: st.corte ? st.corte.t : '', antesId: st.corte ? st.corte.id : '' });
       st.lista.push(...cambios);
-      st.fin = cambios.length < 100;
+      const n = leidos ?? cambios.length;
+      st.fin = n < 100;
+      if (cambios.length) st.corte = cambios[cambios.length - 1];
       pintar();
     } catch (e) { cont.innerHTML = `<p class="muted small">${esc(e.message)}</p>`; }
     mas.disabled = false;
@@ -115,7 +119,7 @@ export function verCambiosDe(id, titulo) {
       try {
         const { cambios } = await call('getCambios', { registro: id, limite: 50 });
         cont.innerHTML = cambios.length
-          ? `<div class="hc-lista">${cambios.map((c) => filaHtml({ ...c, detalle: (c.detalle || []).filter((d) => d.id === id), n: 1 })).join('')}</div>`
+          ? `<div class="hc-lista">${cambios.map((c) => { const det = (c.detalle || []).filter((d) => d.id === id); return filaHtml(det.length ? { ...c, detalle: det, n: 1 } : { ...c, detalle: [], n: c.n }); }).join('')}</div>`
           : '<p class="muted small">No hay cambios registrados para este registro (el registro de cambios funciona desde el 28 de noviembre de 2026).</p>';
         cont.querySelectorAll('details').forEach((d) => { d.open = true; });
       } catch (e) { cont.innerHTML = `<p class="muted small">${esc(e.message)}</p>`; }

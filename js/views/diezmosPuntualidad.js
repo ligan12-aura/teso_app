@@ -115,7 +115,7 @@ export function tarjetaPuntualidad(p) {
   <article class="card">
     <header class="card-head"><div><h3>Puntualidad del diezmo</h3><p class="muted">Cuánto se demoran los hermanos en entregar el diezmo de cada mes · ${p.meses.length ? `${p.meses.length === 12 ? 'últimos 12 meses' : `últimos ${p.meses.length} mes${p.meses.length === 1 ? '' : 'es'}`} (${p.meses.length === 1 ? nombreMes(p.meses[0]) : `${nombreMes(p.meses[0])} a ${nombreMes(p.meses[p.meses.length - 1])}`})` : 'aún sin meses vencidos'} · <b>puntual</b> = hasta el día ${DIA_PLAZO} del mes siguiente</p></div></header>
     <div class="punt-stats">
-      <div><span class="muted small">Entregados a tiempo</span><strong>${p.pctATiempo === null ? '—' : p.pctATiempo + '%'}</strong><small class="muted">adelantados o puntuales, de ${p.entregados} diezmo${p.entregados === 1 ? '' : 's'}</small></div>
+      <div><span class="muted small">Entregados a tiempo</span><strong>${p.pctATiempo === null ? '—' : p.pctATiempo + '%'}</strong><small class="muted">adelantados o puntuales, de ${p.entregados} entrega${p.entregados === 1 ? '' : 's'} (por hermano y mes; un matrimonio cuenta como 2)</small></div>
       <div><span class="muted small">Demora habitual</span><strong>${p.mediana === null ? '—' : p.mediana === 0 ? 'Antes de fin de mes' : `${p.mediana} día${p.mediana === 1 ? '' : 's'}`}</strong><small class="muted">${p.mediana ? 'después de terminado el mes (mediana)' : 'mediana de todos los diezmos'}</small></div>
       <div><span class="muted small">Sin entregar ${MESES_L[+p.mesPrev.slice(5, 7) - 1]}</span><strong>${p.pendientesPrev.length}</strong><small class="muted">${p.enPlazo ? `aún en plazo (hasta el ${DIA_PLAZO})` : 'hermanos o matrimonios habilitados'}</small></div>
     </div>
