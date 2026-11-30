@@ -52,15 +52,22 @@ var TesoCore = (function () {
 
   // Tipos de gasto/ingreso de la tesorería general: cada grupo reúne varias categorías
   var GRUPOS = {
+    // Gastos: los ministerios e ítems del presupuesto de la iglesia (planilla "presupuesto Iglesia 2026")
     gasto: [
-      ['Personal y remuneraciones', ['Sueldo pastoral', 'Imposiciones y previsión', 'Asignación familiar', 'Fondo de indemnización', 'Guardatemplo', 'Aguinaldos y bonos']],
-      ['Servicios básicos', ['Luz', 'Agua', 'Gas', 'Internet y teléfono']],
-      ['Templo y mantención', ['Arriendo', 'Aseo y limpieza', 'Mantención templo', 'Equipamiento y mobiliario', 'Contribuciones', 'Cuota préstamo templo']],
-      ['Vehículo', ['Mantención vehículo', 'Combustible', 'Seguro y permisos vehículo']],
-      ['Aportes y cooperación', ['Aportes a la denominación', 'Aportes a instituciones']],
-      ['Ministerios y educación', ['Asignación ministerios', 'Escuela dominical', 'Misiones']],
-      ['Ayuda social', ['Ayuda social', 'Ofrendas solidarias', 'Condolencias']],
-      ['Actividades y administración', ['Reuniones y directorio', 'Eventos y celebraciones', 'Gastos bancarios', 'Gastos varios', 'Otros gastos']]
+      ['Administración', ['Sueldo pastor', 'Aguinaldo y gratificación pastor', 'Conferencias pastorales', 'Calefacción casa pastoral', 'Bono teléfono pastor', 'Imposiciones pastor', 'Indemnización pastor',
+        'Contribuciones', 'Gastos de oficina y correspondencia', 'Útiles de aseo', 'Luz iglesia', 'Agua iglesia', 'Calefacción iglesia', 'Mantención de propiedad', 'Internet', 'Zoom', 'Imprevistos',
+        'Aporte guardatemplo', 'Bono luz y agua guardatemplo', 'Aguinaldo y vacaciones guardatemplo',
+        'Aporte Convención', 'Aporte Asociación', 'Mensajero Convención', 'Mensajero Asociación', 'Gastos de representación', 'Aporte seminario', 'Gastos bancarios']],
+      ['Evangelismo', ['Campañas y actividades especiales']],
+      ['Misiones', ['Arriendo misión Purén', 'Imposiciones misionero Purén', 'Misioneros Purén', 'Viajes misión Purén', 'Aporte misioneros', 'Aguinaldo y finiquito misioneros',
+        'Misión Pitraco', 'Misión Llancopilli', 'Boyeco', 'Pedro de Valdivia', 'Conoco', 'Trumpulo', 'Escuela bíblica de vacaciones', 'Mantención furgón']],
+      ['Enseñanza', ['Ministerio infantil', 'Literatura escuela dominical', 'Preadolescentes', 'Adolescentes', 'Capacitación general', 'Unión de jóvenes', 'Aporte alumnos ITB', 'Publicidad', 'Matrimonios', 'Damas', 'Unión femenil']],
+      ['Adoración', ['Cena del Señor', 'Reparación de instrumentos', 'Programa de Navidad']],
+      ['Servicio', ['Coronas de caridad', 'Ornato templo', 'Acción social', 'Hogar de Niñas', 'Hogar de Ancianas Freire', 'Break dominical']],
+      ['Compañerismo o comunión', ['Regalos de Navidad', 'Paseo iglesia', 'Celebraciones', 'Reconocimientos', 'Cocina y reuniones', 'Refrigerio sesiones']],
+      ['Inversiones', ['Cuota préstamo templo', 'Equipamiento']],
+      ['Asignación a ministerios', ['Asignación ministerios']],
+      ['Otros gastos', ['Otros gastos']]
     ],
     ingreso: [
       ['Diezmos y ofrendas', ['Diezmos', 'Diezmos especiales', 'Ofrendas', 'Ofrenda misionera', 'Ofrenda pro-templo']],
@@ -73,7 +80,73 @@ var TesoCore = (function () {
   function grupoDe(tipo, categoria) {
     var lista = GRUPOS[tipo] || [];
     for (var i = 0; i < lista.length; i++) if (lista[i][1].indexOf(categoria) >= 0) return lista[i][0];
+    // categoría antigua de gasto (antes de los tipos del presupuesto): se agrupa como su equivalente nueva
+    if (tipo === 'gasto' && CAT_ANTIGUA[categoria]) {
+      var nueva = categoriaGastoNueva(categoria, '');
+      for (var j = 0; j < lista.length; j++) if (lista[j][1].indexOf(nueva) >= 0) return lista[j][0];
+    }
     return SIN_GRUPO;
+  }
+  // Categoría antigua de gasto → su equivalente en los tipos del presupuesto. Si la descripción lo precisa
+  // (p. ej. "Misión Pitraco" dentro de "Misiones"), se usa la más específica.
+  var CAT_ANTIGUA = {
+    'Sueldo pastoral': 1, 'Imposiciones y previsión': 1, 'Asignación familiar': 1, 'Fondo de indemnización': 1, 'Guardatemplo': 1, 'Aguinaldos y bonos': 1,
+    'Luz': 1, 'Agua': 1, 'Gas': 1, 'Internet y teléfono': 1, 'Arriendo': 1, 'Aseo y limpieza': 1, 'Mantención templo': 1, 'Equipamiento y mobiliario': 1,
+    'Mantención vehículo': 1, 'Combustible': 1, 'Seguro y permisos vehículo': 1, 'Aportes a la denominación': 1, 'Aportes a instituciones': 1,
+    'Escuela dominical': 1, 'Misiones': 1, 'Ayuda social': 1, 'Ofrendas solidarias': 1, 'Condolencias': 1, 'Reuniones y directorio': 1,
+    'Eventos y celebraciones': 1, 'Gastos varios': 1
+  };
+  function categoriaGastoNueva(cat, desc) {
+    var t = String(desc || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    var si = function (re) { return re.test(t); };
+    switch (cat) {
+      case 'Sueldo pastoral': case 'Asignación familiar': return 'Sueldo pastor';
+      case 'Imposiciones y previsión': return si(/MISION|PUREN/) ? 'Imposiciones misionero Purén' : 'Imposiciones pastor';
+      case 'Fondo de indemnización': return 'Indemnización pastor';
+      case 'Guardatemplo': return si(/AGUINALDO|VACACION/) ? 'Aguinaldo y vacaciones guardatemplo' : si(/BONO|LUZ|AGUA/) ? 'Bono luz y agua guardatemplo' : 'Aporte guardatemplo';
+      case 'Aguinaldos y bonos': return si(/GUARDA|GURDA/) ? 'Aguinaldo y vacaciones guardatemplo' : si(/TELEF|CELULAR/) ? 'Bono teléfono pastor' : si(/MISION/) ? 'Aguinaldo y finiquito misioneros' : 'Aguinaldo y gratificación pastor';
+      case 'Luz': return 'Luz iglesia';
+      case 'Agua': return 'Agua iglesia';
+      case 'Gas': return si(/CASA PASTORAL|PASTOR/) ? 'Calefacción casa pastoral' : 'Calefacción iglesia';
+      case 'Internet y teléfono': return si(/ZOOM/) ? 'Zoom' : si(/BONO|CELULAR/) ? 'Bono teléfono pastor' : 'Internet';
+      case 'Arriendo': return si(/PUREN|MISION/) ? 'Arriendo misión Purén' : 'Mantención de propiedad';
+      case 'Aseo y limpieza': return 'Útiles de aseo';
+      case 'Mantención templo': return si(/ORNATO|FLORES/) ? 'Ornato templo' : si(/INSTRUMENT|GUITARRA|PIANO|TECLADO|BATERIA/) ? 'Reparación de instrumentos' : 'Mantención de propiedad';
+      case 'Equipamiento y mobiliario': return si(/INSTRUMENT|GUITARRA|PIANO|TECLADO|BATERIA/) ? 'Reparación de instrumentos' : 'Equipamiento';
+      case 'Mantención vehículo': case 'Combustible': case 'Seguro y permisos vehículo': return 'Mantención furgón';
+      case 'Aportes a la denominación':
+        if (si(/SEMINARIO|ITB/)) return 'Aporte seminario';
+        if (si(/MENSAJERO/)) return si(/ASOCIACI|URPAB/) ? 'Mensajero Asociación' : 'Mensajero Convención';
+        return si(/ASOCIACI|URPAB/) ? 'Aporte Asociación' : 'Aporte Convención';
+      case 'Aportes a instituciones': return si(/HOGAR.*NI[NÑ]AS?|NINAS/) ? 'Hogar de Niñas' : si(/ANCIAN|FREIRE/) ? 'Hogar de Ancianas Freire' : 'Acción social';
+      case 'Escuela dominical': return si(/INFANTIL/) ? 'Ministerio infantil' : 'Literatura escuela dominical';
+      case 'Misiones':
+        if (si(/PUREN/)) return si(/ARRIENDO/) ? 'Arriendo misión Purén' : si(/VIAJE|PASAJE/) ? 'Viajes misión Purén' : si(/IMPOS/) ? 'Imposiciones misionero Purén' : 'Misioneros Purén';
+        if (si(/PITRACO/)) return 'Misión Pitraco';
+        if (si(/LLANCOPILLI/)) return 'Misión Llancopilli';
+        if (si(/BOYECO/)) return 'Boyeco';
+        if (si(/VALDIVIA/)) return 'Pedro de Valdivia';
+        if (si(/CONOCO/)) return 'Conoco';
+        if (si(/TRUMPULO/)) return 'Trumpulo';
+        if (si(/FURGON/)) return 'Mantención furgón';
+        if (si(/ESCUELA BIBLICA/)) return 'Escuela bíblica de vacaciones';
+        if (si(/AGUINALDO|FINIQUITO/)) return 'Aguinaldo y finiquito misioneros';
+        return 'Aporte misioneros';
+      case 'Ayuda social': case 'Ofrendas solidarias': return si(/CORONA|DEFUNCION|FUNERAL/) ? 'Coronas de caridad' : 'Acción social';
+      case 'Condolencias': return 'Coronas de caridad';
+      case 'Reuniones y directorio': return si(/SESION|REFRIGERIO|DIRECTORIO/) ? 'Refrigerio sesiones' : 'Cocina y reuniones';
+      case 'Eventos y celebraciones':
+        if (si(/CENA DEL SENOR/)) return 'Cena del Señor';
+        if (si(/NAVIDAD/)) return si(/REGALO/) ? 'Regalos de Navidad' : 'Programa de Navidad';
+        if (si(/PASEO/)) return 'Paseo iglesia';
+        if (si(/ESCUELA BIBLICA/)) return 'Escuela bíblica de vacaciones';
+        if (si(/BREAK/)) return 'Break dominical';
+        if (si(/RECONOCIMIENTO|LLAVERO|GRADUACION/)) return 'Reconocimientos';
+        if (si(/EVANGELI|CAMPANA/)) return 'Campañas y actividades especiales';
+        return 'Celebraciones';
+      case 'Gastos varios': return 'Otros gastos';
+    }
+    return cat;
   }
 
   var CATEGORIAS = {
@@ -2449,6 +2522,21 @@ var TesoCore = (function () {
       return datos;
     }
 
+    // ---------------- Tipos de gasto del presupuesto: pasar los gastos registrados a las categorías nuevas ----------------
+    function actualizarCategoriasGasto(user, p) {
+      var cambios = [];
+      all('MovimientosGenerales').forEach(function (m) {
+        if (m.tipo !== 'gasto' || !CAT_ANTIGUA[m.categoria]) return;
+        cambios.push({ m: m, nueva: categoriaGastoNueva(m.categoria, m.descripcion) });
+      });
+      var resumen = {};
+      cambios.forEach(function (c) { var k = c.m.categoria + ' → ' + c.nueva; resumen[k] = (resumen[k] || 0) + 1; });
+      if (!p.aplicar) return { total: cambios.length, resumen: resumen };
+      var now = env.now();
+      cambios.forEach(function (c) { update('MovimientosGenerales', c.m.id, { categoria: c.nueva, grupo: grupoDe('gasto', c.nueva), actualizadoEn: now }); });
+      return { total: cambios.length, resumen: resumen, aplicado: true };
+    }
+
     // ---------------- Archivos (boletas) ----------------
     function getArchivo(user, p) {
       var id = String(p.id || '');
@@ -2717,6 +2805,7 @@ var TesoCore = (function () {
       saveAportesTemploLote: { fn: saveAportesTemploLote, role: T, write: true },
       deleteAporteTemplo: { fn: deleteAporteTemplo, role: T, write: true },
       saveProTemplo: { fn: saveProTemplo, role: T, write: true },
+      actualizarCategoriasGasto: { fn: actualizarCategoriasGasto, role: ['admin', 'tesorero'], write: true },
       // historial de modificaciones (en Supabase lo responde la función del servidor con teso_cambios)
       getCambios: { fn: getCambios, role: T }
     };
@@ -2791,6 +2880,7 @@ var TesoCore = (function () {
     SIN_GRUPO: SIN_GRUPO,
     grupoDe: grupoDe,
     RESERVADAS: RESERVADAS,
+    categoriaGastoNueva: categoriaGastoNueva,
     CUOTA: CUOTA,
     MEDIOS: MEDIOS,
     hashPassword: hashPassword,

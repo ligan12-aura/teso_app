@@ -223,14 +223,14 @@ function seed() {
       if (d <= 7) gen(f, 'ingreso', 'Ofrenda misionera', between(60000, 120000), 'Primer domingo', 'Efectivo');
     }
     gen(dateIn(mm, 5), 'ingreso', 'Diezmos', between(150000, 300000), 'Diezmos por transferencia');
-    gen(dateIn(mm, 3), 'gasto', 'Sueldo pastoral', 950000, 'Sueldo pastor');
-    gen(dateIn(mm, 10), 'gasto', 'Luz', between(55000, 95000), 'Cuenta de luz');
-    gen(dateIn(mm, 12), 'gasto', 'Agua', between(18000, 32000), 'Cuenta de agua');
-    gen(dateIn(mm, 14), 'gasto', 'Internet y teléfono', 32990, 'Plan internet templo');
-    gen(dateIn(mm, 18), 'gasto', 'Aseo y limpieza', between(25000, 60000), 'Artículos de aseo', 'Efectivo');
-    if (mi % 3 === 1) gen(dateIn(mm, 22), 'gasto', 'Mantención templo', between(120000, 380000), 'Reparaciones y mantención');
-    if (mi % 2 === 0) gen(dateIn(mm, 20), 'gasto', 'Ayuda social', between(40000, 120000), 'Canastas familiares');
-    gen(dateIn(mm, 26), 'gasto', 'Misiones', between(80000, 150000), 'Apoyo misionero mensual');
+    gen(dateIn(mm, 3), 'gasto', 'Sueldo pastor', 950000, 'Sueldo pastor');
+    gen(dateIn(mm, 10), 'gasto', 'Luz iglesia', between(55000, 95000), 'Cuenta de luz');
+    gen(dateIn(mm, 12), 'gasto', 'Agua iglesia', between(18000, 32000), 'Cuenta de agua');
+    gen(dateIn(mm, 14), 'gasto', 'Internet', 32990, 'Plan internet templo');
+    gen(dateIn(mm, 18), 'gasto', 'Útiles de aseo', between(25000, 60000), 'Artículos de aseo', 'Efectivo');
+    if (mi % 3 === 1) gen(dateIn(mm, 22), 'gasto', 'Mantención de propiedad', between(120000, 380000), 'Reparaciones y mantención');
+    if (mi % 2 === 0) gen(dateIn(mm, 20), 'gasto', 'Acción social', between(40000, 120000), 'Canastas familiares');
+    gen(dateIn(mm, 26), 'gasto', 'Aporte misioneros', between(80000, 150000), 'Apoyo misionero mensual');
     gen(dateIn(mm, 28), 'gasto', 'Gastos bancarios', 4990, 'Mantención cuenta');
     if (mi === 9) gen(dateIn(mm, 15), 'ingreso', 'Actividades', 420000, 'Bingo solidario', 'Efectivo');
     if (mi === 6) gen(dateIn(mm, 9), 'ingreso', 'Donaciones', 500000, 'Donación familia hermana');

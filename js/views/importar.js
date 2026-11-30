@@ -71,7 +71,8 @@ const REGLAS_INGRESO = [
 const sinTildes = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
 const clasificar = (tipo, txt) => {
   const T = sinTildes(txt);
-  for (const [re, cat] of tipo === 'gasto' ? REGLAS_GASTO : REGLAS_INGRESO) if (re.test(T)) return cat;
+  // las reglas de gasto apuntan a las categorías antiguas: se pasan a su equivalente del presupuesto
+  for (const [re, cat] of tipo === 'gasto' ? REGLAS_GASTO : REGLAS_INGRESO) if (re.test(T)) return tipo === 'gasto' ? TesoCore.categoriaGastoNueva(cat, txt) : cat;
   return tipo === 'gasto' ? 'Otros gastos' : 'Otros ingresos';
 };
 

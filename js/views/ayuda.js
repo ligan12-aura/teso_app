@@ -65,16 +65,17 @@ const TEMAS = {
         <li>${icon('receipt', 13)} ver comprobante · ${icon('edit', 13)} editar · ${icon('trash', 13)} eliminar.</li>
       </ul>
       <h4>Tipos de gasto</h4>
-      <p>Cada categoría pertenece a un <b>tipo</b>, para ver de un vistazo en qué se usa el dinero:</p>
+      <p>Cada categoría pertenece a un <b>tipo</b>, ordenados igual que el presupuesto de la iglesia (sus ministerios e ítems):</p>
       <ul class="hp-list">
-        <li><b>Personal y remuneraciones:</b> sueldo pastoral, imposiciones, asignación familiar, fondo de indemnización, guardatemplo, aguinaldos.</li>
-        <li><b>Servicios básicos:</b> luz, agua, gas, internet y teléfono.</li>
-        <li><b>Templo y mantención:</b> aseo, reparaciones, arriendo, equipamiento y la <b>cuota del préstamo del templo</b> (con ella el apartado Pro templo cuenta las cuotas pagadas).</li>
-        <li><b>Vehículo:</b> mantención del furgón, combustible, seguro y permisos.</li>
-        <li><b>Aportes y cooperación:</b> UNIBA, UBACH, convención, Hogar Bautista, fundaciones.</li>
-        <li><b>Ministerios y educación:</b> ítems de ministerios, escuela dominical, misiones.</li>
-        <li><b>Ayuda social:</b> ayudas a familias, ofrendas solidarias, condolencias.</li>
-        <li><b>Actividades y administración:</b> reuniones, celebraciones, gastos bancarios y varios.</li>
+        <li><b>Administración:</b> sueldo, imposiciones y beneficios del pastor; luz, agua, calefacción, internet, aseo, contribuciones y mantención del templo; guardatemplo; aportes y mensajeros de la Convención y la Asociación.</li>
+        <li><b>Evangelismo:</b> campañas y actividades especiales.</li>
+        <li><b>Misiones:</b> misión Purén (arriendo, misioneros, viajes), Pitraco, Llancopilli, Boyeco y demás, aporte a misioneros y mantención del furgón.</li>
+        <li><b>Enseñanza:</b> ministerio infantil, escuela dominical, preadolescentes, adolescentes, jóvenes, matrimonios, damas, capacitación.</li>
+        <li><b>Adoración:</b> Cena del Señor, instrumentos, programa de Navidad.</li>
+        <li><b>Servicio:</b> acción social, coronas de caridad, ornato del templo, hogares.</li>
+        <li><b>Compañerismo o comunión:</b> celebraciones, paseo, regalos de Navidad, reconocimientos, cocina y refrigerios.</li>
+        <li><b>Inversiones:</b> equipamiento y la <b>cuota del préstamo del templo</b> (con ella el apartado Pro templo cuenta las cuotas pagadas).</li>
+        <li><b>Asignación a ministerios:</b> los ítems transferidos a los ministerios (se registran solos).</li>
       </ul>
       <p>La tarjeta <b>Gastos por tipo</b> muestra cuánto se gastó en cada uno; toca un tipo para filtrar el libro. Arriba, la franja de <b>presupuesto</b> muestra cuánto queda disponible en el mes.</p>
       <h4>Actividades de la iglesia</h4>
