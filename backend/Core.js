@@ -44,7 +44,8 @@ var TesoCore = (function () {
     AsistenciasHogar: ['id', 'grupoId', 'fecha', 'actividad', 'notas', 'presentes', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
     // Ofrenda pro templo: hermanos que se comprometieron a ofrendar un monto mensual (para pagar el préstamo de la
     // ampliación del templo) y lo que entrega cada uno, mes a mes. activo: true = vigente (false = terminó su compromiso)
-    CompromisosTemplo: ['id', 'miembroId', 'conyugeId', 'monto', 'desde', 'hasta', 'notas', 'activo', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
+    // nombre: quien no es miembro de la iglesia (sin ficha); entonces miembroId queda vacío
+    CompromisosTemplo: ['id', 'miembroId', 'conyugeId', 'monto', 'desde', 'hasta', 'notas', 'activo', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'nombre'],
     AportesTemplo: ['id', 'compromisoId', 'miembroId', 'conyugeId', 'mes', 'fecha', 'monto', 'medio', 'notas', 'movGeneralId', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor']
   };
   var NUMERIC = { monto: 1, itemMensual: 1, presupuestoMensual: 1, cuota: 1, pagoMonto: 1 };
@@ -375,7 +376,8 @@ var TesoCore = (function () {
       if (t === 'Config') return 'Configuración: ' + r.id;
       if (t === 'Inscripciones') return 'Inscripción en ' + nombreDe('Actividades', r.actividadId);
       if (t === 'CompromisosTemplo' || t === 'AportesTemplo') {
-        var quienT = nombreDe('Miembros', r.miembroId) + (r.conyugeId ? ' y ' + nombreDe('Miembros', r.conyugeId) : '');
+        var cE = t === 'AportesTemplo' ? find('CompromisosTemplo', r.compromisoId) : r;
+        var quienT = (r.miembroId ? nombreDe('Miembros', r.miembroId) : (cE && cE.nombre) || '') + (r.conyugeId ? ' y ' + nombreDe('Miembros', r.conyugeId) : '');
         return (t === 'CompromisosTemplo' ? 'Compromiso pro templo de ' : 'Aporte pro templo de ') + (quienT || '-') + (t === 'AportesTemplo' && r.mes ? ' · ' + labelMes(r.mes) : '');
       }
       if (t === 'Miembros' && r.nombre) return r.nombre;
@@ -2410,11 +2412,14 @@ var TesoCore = (function () {
     // Aporte: lo que entregó para un mes; con "Sumar a la caja" entra como ingreso "Ofrenda pro-templo" en la tesorería.
     var CAT_TEMPLO = 'Ofrenda pro-templo';
     function datosCompromiso(p) {
-      var mb = find('Miembros', p.miembroId);
-      if (!mb) throw TesoError('Elige al hermano');
-      var cy = p.conyugeId ? find('Miembros', p.conyugeId) : null;
+      // un miembro (con su ficha) o alguien que no es miembro (solo el nombre)
+      var nombre = String(p.nombre || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+      var mb = p.miembroId ? find('Miembros', p.miembroId) : null;
+      if (p.miembroId && !mb) throw TesoError('Hermano no encontrado');
+      if (!mb && !nombre) throw TesoError('Elige al hermano o escribe el nombre de quien no es miembro');
+      var cy = mb && p.conyugeId ? find('Miembros', p.conyugeId) : null;
       if (p.conyugeId && !cy) throw TesoError('Cónyuge no encontrado');
-      if (cy && cy.id === mb.id) throw TesoError('El cónyuge debe ser otra persona');
+      if (cy && mb && cy.id === mb.id) throw TesoError('El cónyuge debe ser otra persona');
       var monto = Math.round(Number(p.monto));
       if (!(monto > 0)) throw TesoError('Indica el monto mensual comprometido');
       if (monto > MAX_MONTO) throw TesoError('El monto es demasiado grande');
@@ -2425,11 +2430,11 @@ var TesoCore = (function () {
       // un compromiso terminado sin mes de término termina este mes
       if (!vigente && !hasta) hasta = env.today().slice(0, 7) < desde ? desde : env.today().slice(0, 7);
       if (hasta && (!isMonth(hasta) || hasta < desde)) throw TesoError('El mes de término debe ser igual o posterior al de inicio');
-      return { miembroId: mb.id, conyugeId: cy ? cy.id : '', monto: monto, desde: desde, hasta: hasta, notas: String(p.notas || '').trim().slice(0, 300), activo: vigente };
+      return { miembroId: mb ? mb.id : '', nombre: mb ? '' : nombre, conyugeId: cy ? cy.id : '', monto: monto, desde: desde, hasta: hasta, notas: String(p.notas || '').trim().slice(0, 300), activo: vigente };
     }
     function saveCompromiso(user, p) {
       var d = datosCompromiso(p);
-      var otro = all('CompromisosTemplo').filter(function (c) {
+      var otro = d.miembroId && all('CompromisosTemplo').filter(function (c) {
         return c.id !== String(p.id || '') && toBool(c.activo) && (c.miembroId === d.miembroId || c.conyugeId === d.miembroId || (d.conyugeId && (c.miembroId === d.conyugeId || c.conyugeId === d.conyugeId)));
       })[0];
       if (otro && d.activo) throw TesoError('Ese hermano ya tiene un compromiso activo: edítalo en vez de crear otro.');
@@ -2452,7 +2457,8 @@ var TesoCore = (function () {
       return { id: c.id };
     }
     function descTemplo(a) {
-      var quien = nombreDe('Miembros', a.miembroId) + (a.conyugeId ? ' y ' + nombreDe('Miembros', a.conyugeId) : '');
+      var cT = find('CompromisosTemplo', a.compromisoId);
+      var quien = (a.miembroId ? nombreDe('Miembros', a.miembroId) : (cT && cT.nombre) || '') + (a.conyugeId ? ' y ' + nombreDe('Miembros', a.conyugeId) : '');
       return 'Compromiso pro templo · ' + quien + ' · ' + labelMes(a.mes);
     }
     function datosAporte(p, c) {

@@ -14,6 +14,7 @@ const vigenteEn = (c, mes) => c.desde <= mes && (!c.hasta || mes <= c.hasta);
 const datosPrestamo = (data) => { try { return JSON.parse(data.config.proTemplo || '{}') || {}; } catch { return {}; } };
 
 function nombreCompromiso(c, porId) {
+  if (!c.miembroId) return c.nombre || '—'; // no es miembro de la iglesia
   const a = porId[c.miembroId], b = c.conyugeId && porId[c.conyugeId];
   return `${a ? a.nombre : '—'}${b ? ` y ${b.nombre}` : ''}`;
 }
@@ -116,7 +117,7 @@ export function render(root, ctx) {
         const at = atrasoDe(c);
         const tot = mesesAnio.reduce((s, m) => s + dado(c, m), 0);
         return `<tr class="${c.activo === 'si' || c.activo === true ? '' : 'inactive'}">
-          <td class="dg-nombre"><button class="link-btn dg-ficha" data-editar="${esc(c.id)}">${c.conyugeId ? '💍 ' : ''}${esc(c.nombre)}</button><small class="dg-baja">${money(c.monto)} al mes · desde ${esc(MESES_C[+c.desde.slice(5, 7) - 1].toLowerCase())} ${c.desde.slice(0, 4)}${c.hasta ? ` · hasta ${esc(MESES_C[+c.hasta.slice(5, 7) - 1].toLowerCase())} ${c.hasta.slice(0, 4)}` : ''}</small></td>
+          <td class="dg-nombre"><button class="link-btn dg-ficha" data-editar="${esc(c.id)}">${c.conyugeId ? '💍 ' : ''}${esc(c.nombre)}</button>${c.miembroId ? '' : ' <span class="tag tag-gris">No miembro</span>'}<small class="dg-baja">${money(c.monto)} al mes · desde ${esc(MESES_C[+c.desde.slice(5, 7) - 1].toLowerCase())} ${c.desde.slice(0, 4)}${c.hasta ? ` · hasta ${esc(MESES_C[+c.hasta.slice(5, 7) - 1].toLowerCase())} ${c.hasta.slice(0, 4)}` : ''}</small></td>
           ${mesesAnio.map((m) => {
             const v = dado(c, m), vig = vigenteEn(c, m);
             const cls = !vig ? (v ? 'con' : 'baja') : v >= c.monto ? 'con' : v ? 'pt-parcial' : m < hoyMes ? 'pt-pend' : '';
@@ -180,9 +181,11 @@ function editarCompromiso(ctx, c) {
   return modal({
     title: c ? 'Compromiso pro templo' : 'Nuevo comprometido',
     body: `<p class="muted">Hermano que se comprometió a ofrendar un monto voluntario todos los meses para pagar el préstamo de la ampliación del templo.</p>
-      <label class="field"><span>Hermano</span>
+      <label class="check"><input type="checkbox" name="noMiembro" ${c && !c.miembroId ? 'checked' : ''}> No es miembro de la iglesia (no tiene ficha)</label>
+      <label class="field" data-nombre-nm ${c && !c.miembroId ? '' : 'hidden'}><span>Nombre</span><input name="nombreNm" maxlength="120" value="${esc(c && !c.miembroId ? c.nombre : '')}" placeholder="Nombre y apellido"></label>
+      <label class="field" data-hermano ${c && !c.miembroId ? 'hidden' : ''}><span>Hermano</span>
         <div class="search pt-buscar">${icon('search', 16)}<input type="search" data-buscar-mb placeholder="Escribe el nombre para buscar…" autocomplete="off" aria-label="Buscar hermano"></div>
-        <select name="miembroId" required size="6" class="pt-lista-mb"><option value="">Elige…</option>${opcionesMiembros(data, c?.miembroId)}</select>
+        <select name="miembroId" size="6" class="pt-lista-mb"><option value="">Elige…</option>${opcionesMiembros(data, c?.miembroId)}</select>
         <small class="muted" data-buscar-n></small></label>
       <label class="check"><input type="checkbox" name="pareja" ${c?.conyugeId ? 'checked' : ''}> Es un compromiso del matrimonio <small class="muted" data-cy></small></label>
       <div class="form-row">
@@ -204,6 +207,13 @@ function editarCompromiso(ctx, c) {
         f.querySelector('[data-cy]').textContent = c2 ? `(con ${c2.nombre})` : m ? '(sin cónyuge en su ficha)' : '';
       };
       f.miembroId.addEventListener('change', cy); cy();
+      const syncNm = () => {
+        const nm = f.noMiembro.checked;
+        f.querySelector('[data-nombre-nm]').hidden = !nm;
+        f.querySelector('[data-hermano]').hidden = nm;
+        f.querySelector('[data-cy]').closest('label').hidden = nm;
+      };
+      f.noMiembro.addEventListener('change', syncNm); syncNm();
       // buscador: filtra la lista por palabras, sin tildes ni mayúsculas (como los demás buscadores)
       const todas = [...f.miembroId.options].slice(1).map((o) => ({ v: o.value, t: o.textContent }));
       const bus = f.querySelector('[data-buscar-mb]');
@@ -226,11 +236,13 @@ function editarCompromiso(ctx, c) {
     },
     async onSubmit(f) {
       const d = formData(f);
-      const m = data.miembros.find((x) => x.id === d.miembroId);
-      if (!m) throw new Error('Elige al hermano');
+      const nm = f.noMiembro.checked;
+      const m = nm ? null : data.miembros.find((x) => x.id === d.miembroId);
+      if (nm && !String(d.nombreNm || '').trim()) throw new Error('Escribe el nombre');
+      if (!nm && !m) throw new Error('Elige al hermano');
       if (!(pesos(d.monto) > 0)) throw new Error('Indica el monto mensual');
       if (!f.vigente.checked && !d.hasta) throw new Error('Indica el último mes del compromiso');
-      await call('saveCompromiso', { id: c?.id, miembroId: m.id, conyugeId: f.pareja.checked ? m.conyugeId : '', monto: pesos(d.monto), desde: d.desde, hasta: d.hasta || '', notas: d.notas, activo: f.vigente.checked });
+      await call('saveCompromiso', { id: c?.id, miembroId: m ? m.id : '', nombre: nm ? d.nombreNm : '', conyugeId: m && f.pareja.checked ? m.conyugeId : '', monto: pesos(d.monto), desde: d.desde, hasta: d.hasta || '', notas: d.notas, activo: f.vigente.checked });
       toast(c ? 'Compromiso guardado' : 'Comprometido agregado');
       await ctx.refresh();
     }
