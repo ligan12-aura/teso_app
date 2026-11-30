@@ -1219,3 +1219,21 @@ body.is-login .guia-btn { display: none; }
 .pt-lista-mb option { padding: 5px 8px; border-radius: 6px; }
 
 .cat-buscar { margin-bottom: 6px; }
+
+/* Presupuesto por tipo de gasto */
+.pt-tipos td, .pt-tipos th { white-space: nowrap; }
+.pt-fila-tipo { cursor: pointer; }
+.pt-flecha { display: inline-flex; margin-right: 4px; color: var(--muted); transition: transform 160ms var(--ease-out); }
+.pt-fila-tipo.abierto .pt-flecha { transform: rotate(90deg); }
+.pt-fila-cat td { font-size: 13px; color: var(--ink-2); background: var(--surface-2); }
+.pt-cat { padding-left: 22px; display: inline-block; }
+.pt-pct { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--green-ink); font-variant-numeric: tabular-nums; }
+.pt-pct.near { color: var(--amber-ink); }
+.pt-pct.over { color: var(--rose-ink); }
+.pt-pct.sin { color: var(--muted); font-weight: 500; }
+.pt-barra { width: 56px; height: 6px; border-radius: 3px; background: var(--line-2); overflow: hidden; display: inline-block; }
+.pt-barra > span { display: block; height: 100%; background: currentColor; border-radius: 3px; }
+.pt-tipos tfoot td { border-top: 1px solid var(--line); }
+
+.pres-cat-table .pres-cat-grupo td { background: var(--surface-2); }
+.pres-cat-table .pres-cat-nombre { padding-left: 22px; }

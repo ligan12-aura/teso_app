@@ -77,6 +77,8 @@ var TesoCore = (function () {
     ]
   };
   var SIN_GRUPO = 'Sin clasificar';
+  // El presupuesto mensual de cada categoría de gasto se guarda en Config ("presupuestoCategorias"), no en el código
+  // (son montos de la iglesia). Solo informa cómo va cada tipo: el límite de gasto sigue siendo el presupuesto general.
   function aplanar(lista) { return lista.reduce(function (a, g) { return a.concat(g[1]); }, []); }
   function grupoDe(tipo, categoria) {
     var lista = GRUPOS[tipo] || [];
@@ -548,6 +550,9 @@ var TesoCore = (function () {
       // historial = el monto único antiguo, vigente desde siempre
       if (!c.presupuestosGenerales.length && c.presupuestoGeneral > 0) c.presupuestosGenerales = [{ desde: '2000-01', monto: c.presupuestoGeneral }];
       c.presupuestoGeneral = presupuestoVigente(c.presupuestosGenerales, 0, env.today().slice(0, 7)); // el de este mes
+      // presupuesto mensual por categoría de gasto (objeto { categoría: monto })
+      try { c.presupuestoCategorias = c.presupuestoCategorias ? JSON.parse(c.presupuestoCategorias) : null; } catch (e) { c.presupuestoCategorias = null; }
+      if (!c.presupuestoCategorias || typeof c.presupuestoCategorias !== 'object') c.presupuestoCategorias = {};
       return c;
     }
 
@@ -2724,6 +2729,17 @@ var TesoCore = (function () {
         if (find('Config', k)) update('Config', k, { valor: v });
         else insert('Config', { id: k, valor: v });
       };
+      // presupuesto mensual por categoría de gasto (solo informativo)
+      if (p.presupuestoCategorias && typeof p.presupuestoCategorias === 'object') {
+        var validas = aplanar(GRUPOS.gasto), pc = {};
+        Object.keys(p.presupuestoCategorias).forEach(function (k) {
+          if (validas.indexOf(k) < 0) return;
+          var v = Math.round(Number(p.presupuestoCategorias[k]) || 0);
+          if (v < 0 || v > MAX_MONTO) throw TesoError('Monto inválido en ' + k);
+          if (v) pc[k] = v;
+        });
+        guardar('presupuestoCategorias', JSON.stringify(pc));
+      }
       ['nombreIglesia', 'saldoInicial', 'fechaSaldoInicial'].forEach(function (k) {
         if (p[k] === undefined) return;
         guardar(k, k === 'saldoInicial' ? String(Math.round(Number(p[k]) || 0)) : String(p[k]));

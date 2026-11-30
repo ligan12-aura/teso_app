@@ -63,7 +63,10 @@ export async function descargarPlanillaGeneral(data) {
     ambito: 'general', titulo: 'Tesorería general', iglesia: data.config.nombreIglesia, anio, generado: generadoAhora(),
     saldoInicial: saldoGeneralHasta(data, `${anio - 1}-12`), presupuestoMensual: presupuestoGeneralMensual(data, `${anio}-12` < data.hoy.slice(0, 7) ? `${anio}-12` : data.hoy.slice(0, 7)),
     presupuestosMes: Array.from({ length: 12 }, (_, i) => presupuestoGeneralMensual(data, `${anio}-${String(i + 1).padStart(2, '0')}`)),
-    grupos: data.grupos, movimientos: movs
+    grupos: data.grupos, movimientos: movs,
+    // presupuesto por ítem de gasto (hoja "Presupuesto por tipo") y meses transcurridos del año
+    presupuestoCategorias: data.config.presupuestoCategorias || {},
+    mesesTranscurridos: String(anio) < data.hoy.slice(0, 4) ? 12 : String(anio) > data.hoy.slice(0, 4) ? 0 : +data.hoy.slice(5, 7)
   });
   await guardar(wb, `Planilla Tesorería general ${anio}.xlsx`);
 }

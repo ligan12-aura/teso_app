@@ -119,3 +119,23 @@ export function liderDe(data, mid) {
   if (!ls.length) return null;
   return ls.length === 1 ? ls[0] : { ...ls[0], nombre: ls.map((u) => u.nombre).join(' y '), lideres: ls };
 }
+
+// Presupuesto por tipo de gasto (informativo): cada tipo suma el presupuesto mensual de sus categorías.
+// meses: los meses del período (p. ej. solo el mes, o de enero al mes elegido para el acumulado del año).
+export function presupuestoPorTipo(data, meses) {
+  const pc = data.config.presupuestoCategorias || {};
+  const ms = new Set(meses);
+  const gastos = data.movGenerales.filter((m) => m.tipo === 'gasto' && ms.has(m.mes));
+  return (data.grupos?.gasto || []).map(([g, cats]) => {
+    const filas = cats.map((c) => ({
+      categoria: c,
+      presupuesto: (pc[c] || 0) * meses.length,
+      gastado: gastos.filter((m) => m.categoria === c).reduce((a, m) => a + m.monto, 0)
+    }));
+    // gastos con categorías que ya no están en la lista, dentro del tipo que les corresponde
+    const otras = gastos.filter((m) => !cats.includes(m.categoria) && TesoCore.grupoDe('gasto', m.categoria) === g);
+    if (otras.length) filas.push({ categoria: 'Otras categorías', presupuesto: 0, gastado: otras.reduce((a, m) => a + m.monto, 0) });
+    const usadas = filas.filter((f) => f.presupuesto || f.gastado);
+    return { grupo: g, presupuesto: usadas.reduce((a, f) => a + f.presupuesto, 0), gastado: usadas.reduce((a, f) => a + f.gastado, 0), filas: usadas };
+  }).filter((t) => t.presupuesto || t.gastado);
+}

@@ -1,6 +1,6 @@
 import { pesos, formatoPesos, icon, esc, money, moneyShort, cap, mesLargo, mesCorto, fecha, chart, COLOR, monthPicker, bindMonthPicker, modal, formData, toast, confirmar, verArchivo, emptyState, sinTildes, coincide } from '../ui.js';
 import { call } from '../api.js';
-import { split, saldoGeneralHasta, monthsBack, serieGeneral, porGrupo, grupoDe, presupuestoGeneralMensual, lideraMinisterio } from '../calc.js';
+import { split, saldoGeneralHasta, monthsBack, serieGeneral, porGrupo, grupoDe, presupuestoGeneralMensual, lideraMinisterio, presupuestoPorTipo } from '../calc.js';
 import { PALETA } from '../ui.js';
 import { abrirFormMovimiento } from './movform.js';
 import { renderSeccion as renderActividades, tabsTesoreria, actividadesGenerales } from './actividadesGeneral.js';
@@ -140,6 +140,8 @@ export function render(root, ctx) {
 
   ${franjaPresupuesto(data, s.gastos, filtros.periodo === 'mes' ? `de ${mesLargo(mes)}` : `del año ${anio}`, filtros.periodo === 'mes' ? [mes] : Array.from({ length: 12 }, (_, i) => `${anio}-${String(i + 1).padStart(2, '0')}`))}
 
+  ${tarjetaPresupuestoTipos(data, mes)}
+
   ${tarjetaTipos(periodoMovs, s.gastos, filtros.periodo === 'mes' ? mesLargo(mes) : `año ${anio}`)}
 
   <article class="card">
@@ -207,6 +209,11 @@ export function render(root, ctx) {
   root.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => nuevoMovGeneral(ctx, null, byId(b.dataset.edit))));
   root.querySelectorAll('[data-ver]').forEach((b) => b.addEventListener('click', () => { const m = byId(b.dataset.ver); verArchivo(m.archivoId, m.descripcion || m.categoria); }));
   root.querySelector('[data-limpiar]')?.addEventListener('click', () => { Object.assign(filtros, { tipo: '', categoria: '', grupo: '', q: '' }); ctx.setMes(mes); });
+  // presupuesto por tipo: tocar un tipo muestra sus categorías
+  root.querySelectorAll('[data-pt-tipo]').forEach((tr) => tr.addEventListener('click', () => {
+    const abierto = tr.classList.toggle('abierto');
+    root.querySelectorAll(`[data-pt-de="${CSS.escape(tr.dataset.ptTipo)}"]`).forEach((h) => { h.hidden = !abierto; });
+  }));
   root.querySelectorAll('[data-grupo]').forEach((b) => b.addEventListener('click', () => { filtros.grupo = b.dataset.grupo; filtros.tipo = 'gasto'; filtros.categoria = ''; ctx.setMes(mes); setTimeout(() => document.querySelector('.filters')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }));
   root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
     const m = byId(b.dataset.del);
@@ -261,6 +268,42 @@ export function render(root, ctx) {
       }
     });
   }
+}
+
+// Presupuesto por tipo de gasto (según el presupuesto de la iglesia): el mes elegido y lo acumulado del año hasta ese mes
+function tarjetaPresupuestoTipos(data, mes) {
+  const pc = data.config.presupuestoCategorias || {};
+  if (!Object.values(pc).some((v) => v > 0)) return '';
+  const anio = mes.slice(0, 4), n = +mes.slice(5, 7);
+  const acumMeses = Array.from({ length: n }, (_, i) => `${anio}-${String(i + 1).padStart(2, '0')}`);
+  const delMes = presupuestoPorTipo(data, [mes]);
+  const acum = presupuestoPorTipo(data, acumMeses);
+  const porG = Object.fromEntries(acum.map((t) => [t.grupo, t]));
+  const grupos = [...new Set([...delMes.map((t) => t.grupo), ...acum.map((t) => t.grupo)])];
+  const vacio = { presupuesto: 0, gastado: 0, filas: [] };
+  const barra = (g, p) => {
+    if (!p) return g ? '<span class="pt-pct sin">sin presupuesto</span>' : '<span class="pt-pct">—</span>';
+    const pct = g / p, cls = pct > 1 ? 'over' : pct >= 0.9 ? 'near' : '';
+    return `<span class="pt-pct ${cls}"><span class="pt-barra"><span style="width:${Math.min(100, pct * 100)}%"></span></span>${Math.round(pct * 100)}%</span>`;
+  };
+  const tot = (lista, k) => lista.reduce((a, t) => a + t[k], 0);
+  const fila = (nombre, m, a, attrs, cls = '') => `<tr ${attrs} class="${cls}">
+      <td>${nombre}</td>
+      <td class="num">${m.presupuesto ? money(m.presupuesto) : '—'}</td><td class="num strong">${money(m.gastado)}</td><td>${barra(m.gastado, m.presupuesto)}</td>
+      <td class="num hide-sm">${a.presupuesto ? money(a.presupuesto) : '—'}</td><td class="num strong hide-sm">${money(a.gastado)}</td><td class="hide-sm">${barra(a.gastado, a.presupuesto)}</td></tr>`;
+  return `<article class="card">
+    <header class="card-head"><div><h3>Presupuesto por tipo de gasto</h3><p class="muted">${esc(cap(mesLargo(mes)))} y acumulado de enero a ${esc(mesLargo(mes).split(' ')[0])} · según el presupuesto de la iglesia (se edita en Configuración → Presupuesto). Toca un tipo para ver sus ítems.</p></div></header>
+    <div class="table-wrap"><table class="table pt-tipos">
+      <thead><tr><th>Tipo</th><th class="num">Presupuesto del mes</th><th class="num">Gastado</th><th></th><th class="num hide-sm">Presupuesto acumulado</th><th class="num hide-sm">Gastado acumulado</th><th class="hide-sm"></th></tr></thead>
+      <tbody>${grupos.map((g) => {
+        const m = delMes.find((t) => t.grupo === g) || vacio, a = porG[g] || vacio;
+        const cats = [...new Set([...m.filas.map((f) => f.categoria), ...a.filas.map((f) => f.categoria)])];
+        return fila(`<span class="pt-flecha">${icon('chevR', 13)}</span><b>${esc(g)}</b>`, m, a, `data-pt-tipo="${esc(g)}"`, 'pt-fila-tipo') +
+          cats.map((c) => fila(`<span class="pt-cat">${esc(c)}</span>`, m.filas.find((f) => f.categoria === c) || vacio, a.filas.find((f) => f.categoria === c) || vacio, `data-pt-de="${esc(g)}" hidden`, 'pt-fila-cat')).join('');
+      }).join('')}</tbody>
+      <tfoot>${fila('<b>Total</b>', { presupuesto: tot(delMes, 'presupuesto'), gastado: tot(delMes, 'gastado') }, { presupuesto: tot(acum, 'presupuesto'), gastado: tot(acum, 'gastado') }, '')}</tfoot>
+    </table></div>
+  </article>`;
 }
 
 function franjaPresupuesto(data, gastado, etiqueta, meses) {

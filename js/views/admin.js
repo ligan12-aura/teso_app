@@ -117,6 +117,15 @@ export function render(root, ctx) {
         </table></div>
         <div class="note warn" data-aviso hidden>${icon('alert', 16)}<span>Los ítems suman más que el presupuesto general: no alcanzaría para transferirlos todos.</span></div>` : emptyState('Aún no hay ministerios activos.', 'grid')}
       </article>
+      <article class="card">
+        <header class="card-head"><div><h3>Presupuesto por tipo de gasto</h3><p class="muted">Monto mensual de cada ítem del presupuesto de la iglesia. Con él, Tesorería y la planilla descargable muestran cómo va cada tipo de gasto en el mes y en lo acumulado del año. Es solo informativo: el límite de gasto es el presupuesto mensual de arriba.</p></div></header>
+        <div class="table-wrap"><table class="table pres-table pres-cat-table">
+          <thead><tr><th>Tipo / ítem</th><th class="num">Mensual</th></tr></thead>
+          <tbody>${(data.grupos?.gasto || []).filter(([g]) => g !== 'Asignación a ministerios').map(([g, cats]) => `<tr class="pres-cat-grupo"><td><b>${esc(g)}</b></td><td class="num"><b data-tot-grupo="${esc(g)}"></b></td></tr>${cats.map((c) => `<tr><td class="pres-cat-nombre">${esc(c)}</td><td class="num"><input class="pres-input" data-pcat="${esc(c)}" data-grupo-de="${esc(g)}" inputmode="numeric" value="${(data.config.presupuestoCategorias || {})[c] ? Number(data.config.presupuestoCategorias[c]).toLocaleString('es-CL') : ''}" placeholder="0"></td></tr>`).join('')}`).join('')}</tbody>
+          <tfoot><tr><td><b>Total mensual</b></td><td class="num"><b data-total-cat></b></td></tr></tfoot>
+        </table></div>
+        <p class="muted small" data-cat-vs-general></p>
+      </article>
       <div class="imp-actions"><p class="muted small">Solo el administrador, el tesorero y el pastor pueden modificar estos montos.</p><button class="btn btn-primary" type="submit">Guardar presupuesto</button></div>
     </form>`;
     const form = body.querySelector('[data-pres-form]');
@@ -135,6 +144,17 @@ export function render(root, ctx) {
       if (!(await confirmar(`¿Quitar el cambio de presupuesto ${esc(mesTxt(b.dataset.quitar).toLowerCase())}? Esos meses volverán a usar el presupuesto anterior.`, { boton: 'Quitar' }))) return;
       try { await call('saveConfig', { quitarPresupuestoDesde: b.dataset.quitar }); toast('Cambio quitado'); await ctx.refresh(); } catch (er) { toast(er.message, 'err'); }
     }));
+    const pcats = [...form.querySelectorAll('[data-pcat]')];
+    const recalcCat = () => {
+      const tot = pcats.reduce((a, i) => a + pesos(i.value), 0);
+      form.querySelector('[data-total-cat]').textContent = money(tot);
+      form.querySelectorAll('[data-tot-grupo]').forEach((b) => { b.textContent = money(pcats.filter((i) => i.dataset.grupoDe === b.dataset.totGrupo).reduce((a, i) => a + pesos(i.value), 0)); });
+      const g = pesos(gen.value);
+      form.querySelector('[data-cat-vs-general]').textContent = g && tot !== g ? `La suma de los ítems (${money(tot)}) es distinta del presupuesto mensual general (${money(g)}).` : '';
+    };
+    pcats.forEach((i) => { formatoPesos(i); i.addEventListener('input', recalcCat); });
+    gen.addEventListener('input', recalcCat);
+    recalcCat();
     const items = [...form.querySelectorAll('[data-item]')];
     const presMin = [...form.querySelectorAll('[data-pres]')];
     const recalcular = () => {
@@ -151,6 +171,10 @@ export function render(root, ctx) {
       const btn = form.querySelector('[type=submit]'); btn.disabled = true; btn.classList.add('loading');
       try {
         if (pesos(gen.value) !== vigenteEn(desdeIn.value)) await call('saveConfig', { presupuestoGeneral: pesos(gen.value), presupuestoDesde: desdeIn.value });
+        const antesCat = data.config.presupuestoCategorias || {};
+        const nuevoCat = Object.fromEntries(pcats.map((i) => [i.dataset.pcat, pesos(i.value)]).filter(([, v]) => v > 0));
+        const cambioCat = pcats.some((i) => (pesos(i.value) || 0) !== (antesCat[i.dataset.pcat] || 0));
+        if (cambioCat) await call('saveConfig', { presupuestoCategorias: nuevoCat });
         for (const m of activos) {
           const item = pesos(items.find((i) => i.dataset.item === m.id)?.value);
           const pres = pesos(presMin.find((i) => i.dataset.pres === m.id)?.value);

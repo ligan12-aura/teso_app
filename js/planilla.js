@@ -333,6 +333,77 @@ export function construirPlanilla(ExcelJS, d) {
   mv.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4', printArea: `A1:${colLetra(cols.length - 1)}${PRIMERA + Math.max(movs.length, 1) + 2}` };
 
   // =====================================================================
+  // 3b) PRESUPUESTO POR TIPO DE GASTO (solo tesorería general, si hay presupuesto por ítem)
+  // =====================================================================
+  const pcat = d.presupuestoCategorias || {};
+  if (general && Object.values(pcat).some((v) => v > 0)) {
+    const pt = wb.addWorksheet('Presupuesto por tipo', { properties: { tabColor: { argb: C.green } }, views: [{ state: 'frozen', xSplit: 1, ySplit: 4, showGridLines: false }] });
+    const nMes = Math.max(0, Math.min(12, d.mesesTranscurridos ?? 12));
+    pt.columns = [{ width: 34 }, { width: 13 }, ...Array.from({ length: 12 }, () => ({ width: 11 })), { width: 14 }, { width: 14 }, { width: 14 }, { width: 9 }, { width: 14 }, { width: 9 }];
+    banda(pt, 'A1:T1', `Presupuesto por tipo de gasto · ${anio}`, { size: 16, height: 30 });
+    const nota = pt.getCell('A2');
+    nota.value = `Gastado de cada ítem por mes, comparado con su presupuesto mensual. "A la fecha" = presupuesto de ${nMes} mes${nMes === 1 ? '' : 'es'} transcurrido${nMes === 1 ? '' : 's'} del año. Lo gastado se calcula desde la hoja Movimientos.`;
+    nota.font = { name: FUENTE, size: 9.5, italic: true, color: { argb: C.grey } };
+    encabezado(pt, 4, ['Tipo / ítem', 'Mensual', ...MESES_C, 'Gastado año', 'Presupuesto año', 'Diferencia', '% año', 'Presupuesto a la fecha', '% a la fecha']);
+    const ME = `Movimientos!$${L.egreso}$${PRIMERA}:$${L.egreso}$${ULTIMA}`;
+    const MC = `Movimientos!$${L.categoria}$${PRIMERA}:$${L.categoria}$${ULTIMA}`;
+    const MF = `Movimientos!$${L.fecha}$${PRIMERA}:$${L.fecha}$${ULTIMA}`;
+    const gastoDe = (cat, mi) => movs.filter((m) => m.tipo === 'gasto' && m.categoria === cat && +m.fecha.slice(5, 7) === mi + 1).reduce((a, m) => a + m.monto, 0);
+    const formato = (row, { fuente, relleno, bordeAbajo, oscuro }) => {
+      for (let i = 1; i <= 20; i++) {
+        const cell = row.getCell(i);
+        cell.font = fuente;
+        if (relleno) cell.fill = fill(relleno);
+        if (bordeAbajo) cell.border = bordeAbajo;
+        if (i > 1) cell.numFmt = i === 18 || i === 20 ? PCT : oscuro ? PESOS_OSCURO : PESOS;
+      }
+    };
+    let fr = 5;
+    const filasTipo = [];
+    gruposGasto.forEach(([g, cs]) => {
+      const usadas = cs.filter((c) => pcat[c] || movs.some((m) => m.tipo === 'gasto' && m.categoria === c));
+      if (!usadas.length) return;
+      const filaTipo = fr++;
+      filasTipo.push(filaTipo);
+      const ini = fr;
+      usadas.forEach((c, k) => {
+        const r = fr++;
+        const row = pt.getRow(r);
+        const lit = '"' + c.replace(/"/g, '""') + '"';
+        row.getCell(1).value = '   ' + c;
+        row.getCell(2).value = pcat[c] || 0;
+        let tot = 0;
+        MESES_C.forEach((_, mi) => {
+          const v = gastoDe(c, mi); tot += v;
+          row.getCell(3 + mi).value = { formula: `SUMIFS(${ME},${MC},${lit},${MF},">="&DATE(${anio},${mi + 1},1),${MF},"<"&DATE(${anio},${mi + 2},1))`, result: v };
+        });
+        row.getCell(15).value = { formula: `SUM(C${r}:N${r})`, result: tot };
+        row.getCell(16).value = { formula: `B${r}*12`, result: (pcat[c] || 0) * 12 };
+        row.getCell(17).value = { formula: `P${r}-O${r}`, result: (pcat[c] || 0) * 12 - tot };
+        row.getCell(18).value = { formula: `IF(P${r}=0,"",O${r}/P${r})` };
+        row.getCell(19).value = { formula: `B${r}*${nMes}`, result: (pcat[c] || 0) * nMes };
+        row.getCell(20).value = { formula: `IF(S${r}=0,"",O${r}/S${r})` };
+        formato(row, { fuente: { name: FUENTE, size: 10, color: { argb: C.ink } }, relleno: k % 2 ? C.zebra : null, bordeAbajo: abajo() });
+      });
+      const fin = fr - 1;
+      const rowT = pt.getRow(filaTipo);
+      rowT.getCell(1).value = g;
+      for (let col = 2; col <= 17; col++) rowT.getCell(col).value = { formula: `SUM(${colLetra(col)}${ini}:${colLetra(col)}${fin})` };
+      rowT.getCell(18).value = { formula: `IF(P${filaTipo}=0,"",O${filaTipo}/P${filaTipo})` };
+      rowT.getCell(19).value = { formula: `SUM(S${ini}:S${fin})` };
+      rowT.getCell(20).value = { formula: `IF(S${filaTipo}=0,"",O${filaTipo}/S${filaTipo})` };
+      formato(rowT, { fuente: { name: FUENTE, size: 10.5, bold: true, color: { argb: C.navy } }, relleno: C.goldSoft, bordeAbajo: abajo(C.gold) });
+    });
+    const rowTot = pt.getRow(fr);
+    rowTot.getCell(1).value = 'TOTAL';
+    for (let col = 2; col <= 17; col++) rowTot.getCell(col).value = { formula: filasTipo.map((f) => `${colLetra(col)}${f}`).join('+') || '0' };
+    rowTot.getCell(18).value = { formula: `IF(P${fr}=0,"",O${fr}/P${fr})` };
+    rowTot.getCell(19).value = { formula: filasTipo.map((f) => `S${f}`).join('+') || '0' };
+    rowTot.getCell(20).value = { formula: `IF(S${fr}=0,"",O${fr}/S${fr})` };
+    formato(rowTot, { fuente: { name: FUENTE, size: 11, bold: true, color: { argb: C.white } }, relleno: C.navy, oscuro: true });
+  }
+
+  // =====================================================================
   // 4) CATEGORÍAS + INSTRUCCIONES
   // =====================================================================
   const ca = wb.addWorksheet('Categorías', { properties: { tabColor: { argb: C.grey } }, views: [{ showGridLines: false }] });
