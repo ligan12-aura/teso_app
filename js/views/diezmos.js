@@ -1,5 +1,5 @@
 // Control de diezmos por hermano (solo tesorero)
-import { icon, esc, money, moneyShort, modal, formData, toast, confirmar, emptyState, fecha, chart, COLOR, pesos, formatoPesos, cap, mesLargo, fileToPayload, verArchivo, sinTildes, coincide } from '../ui.js';
+import { icon, esc, money, moneyShort, modal, formData, toast, confirmar, emptyState, fecha, chart, COLOR, pesos, formatoPesos, cap, mesLargo, fileToPayload, verArchivo, sinTildes, coincide, mostrarMesGrilla } from '../ui.js';
 import { isDemo } from '../api.js';
 import { call } from '../api.js';
 import { editarMiembro, inactivoEnAnio } from './miembros.js';
@@ -344,6 +344,7 @@ export function render(root, ctx) {
   }));
   mp.querySelector('[data-sel-mes]').addEventListener('change', (e) => irA(anio, +e.target.value));
   mp.querySelector('[data-sel-anio]').addEventListener('change', (e) => irA(+e.target.value, mi + 1));
+  mostrarMesGrilla(root);
   root.querySelector('[data-lote]')?.addEventListener('click', () => registrarLote(ctx));
   root.querySelector('[data-historial]')?.addEventListener('click', () => importarHistorialDiezmos(ctx));
   root.querySelector('[data-wsp]')?.addEventListener('click', () => abrirReportesWsp(ctx, anio));

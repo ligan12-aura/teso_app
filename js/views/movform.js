@@ -1,4 +1,4 @@
-import { icon, esc, modal, formData, fileToPayload, toast, verArchivo, pesos, formatoPesos, sinTildes, coincide } from '../ui.js';
+import { icon, esc, mesLargo, modal, formData, fileToPayload, toast, verArchivo, pesos, formatoPesos, sinTildes, coincide } from '../ui.js';
 import { call, isDemo } from '../api.js';
 import { presupuestoMinisterio, presupuestoGeneral } from '../calc.js';
 
@@ -112,7 +112,7 @@ export function abrirFormMovimiento(opts) {
         const excede = monto > disp;
         hint.hidden = false;
         hint.className = `pres-hint ${excede ? 'over' : ''}`;
-        hint.innerHTML = `${icon(excede ? 'alert' : 'wallet', 14)} ${excede ? `<b>Supera el presupuesto.</b> ` : ''}Disponible para ${etiqueta} en ${mesF.slice(5, 7)}/${mesF.slice(0, 4)}: <b>${Math.max(0, disp).toLocaleString('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 })}</b> de ${lim.toLocaleString('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 })}`;
+        hint.innerHTML = `${icon(excede ? 'alert' : 'wallet', 14)} <span>${excede ? `<b>Supera el presupuesto.</b> ` : ''}Disponible para ${etiqueta} en ${mesLargo(mesF)}: <b>${Math.max(0, disp).toLocaleString('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 })}</b> de ${lim.toLocaleString('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 })}</span>`;
       };
       ['input', 'change'].forEach((ev) => form.addEventListener(ev, actualizarHint));
       actualizarHint();

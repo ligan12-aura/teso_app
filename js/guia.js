@@ -28,6 +28,7 @@ const PAGINAS = {
     { en: '.page-head', titulo: 'Tesorería general', texto: 'La caja de la iglesia. Elige ver un mes o el año completo y cambia el período con las flechas.' },
     { en: '.kpis', titulo: 'Cifras del período', texto: 'Ingresos, gastos, resultado y saldo al cierre del período elegido.' },
     { en: '.pres-strip', titulo: 'Presupuesto', texto: 'Cuánto del presupuesto mensual se ha gastado, incluidos los ítems transferidos a los ministerios.' },
+    { en: 't:Presupuesto por tipo de gasto', titulo: 'Presupuesto por tipo', texto: 'Cuánto se ha gastado de cada tipo de gasto frente al presupuesto de la iglesia, en el mes y en lo acumulado del año. Toca un tipo para ver sus ítems. Los montos se definen en Configuración → Presupuesto.' },
     { en: 't:Gastos por tipo', titulo: 'Gastos por tipo', texto: 'En qué se fue el dinero. Toca un tipo para filtrar el libro y ver sus movimientos.' },
     { en: 't:Libro de movimientos', titulo: 'Libro de movimientos', texto: 'Todos los ingresos y gastos con su saldo. Busca, filtra y usa el lápiz para corregir o el basurero para eliminar. Los que tienen candado se corrigen en su apartado (ministerio, Diezmos, actividad o Pro templo).' },
     { en: 'b:Registrar culto', titulo: 'Registrar', texto: '«Registrar culto» anota las ofrendas de un culto; «Ingreso» y «Gasto» anotan un movimiento suelto con su respaldo; «A ministerio» entrega dinero extra a un ministerio, además de su ítem.' },
@@ -120,6 +121,7 @@ const PAGINAS = {
     { en: '.tabs', titulo: 'Configuración', texto: 'Presupuesto, ministerios, usuarios, datos generales, importación del historial y el historial de cambios, cada uno en su pestaña.' },
     { en: 't:Presupuesto mensual', titulo: 'Presupuesto general', texto: 'El tope de gasto mensual de la tesorería. Al cambiarlo, elige desde qué mes rige: los meses anteriores no cambian.' },
     { en: 't:ítem y presupuesto', titulo: 'Ministerios', texto: 'Ítem = lo que se le transfiere cada mes; presupuesto = lo máximo que puede gastar. Guarda al final.' },
+    { en: 't:Presupuesto por tipo de gasto', titulo: 'Presupuesto por tipo', texto: 'El monto mensual de cada ítem según el presupuesto de la iglesia. Es informativo: el límite de gasto sigue siendo el presupuesto mensual de arriba.' },
     { en: 't:Historial de cambios', titulo: 'Historial de cambios', texto: 'Quién cambió qué y cuándo (antes → después). Busca, filtra por usuario y toca una fila para ver el detalle; «Cargar más antiguos» trae los anteriores.' },
   ],
   perfil: [

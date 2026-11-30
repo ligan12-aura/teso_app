@@ -240,7 +240,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .me-txt strong { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .me-txt span { display: block; font-size: 12px; color: rgba(255, 255, 255, .6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .14); font-weight: 700; font-size: 13px; flex-shrink: 0; }
-.avatar.xl { width: 76px; height: 76px; font-size: 26px; background: linear-gradient(135deg, var(--navy-3), var(--navy)); color: #fff; margin: 0 auto 12px; }
+.avatar.xl { width: 76px; height: 76px; font-size: 26px; background: var(--navy); color: #fff; margin: 0 auto 12px; }
 
 .main { margin-left: var(--sidebar); min-height: 100vh; }
 .topbar { display: none; }
@@ -457,7 +457,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .hist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .hist button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 0; background: transparent; border-radius: 10px; font-weight: 600; font-size: 13.5px; }
 .hist button:hover, .hist button.active { background: var(--surface-2); }
-.hist button.active { box-shadow: inset 3px 0 0 var(--navy); }
+.hist button.active { box-shadow: inset 0 0 0 1px var(--line); } /* mes elegido: fondo y contorno completo (sin franja a un costado) */
 
 /* ---------- Rendiciones ---------- */
 .flow-explain { display: flex; align-items: center; gap: 10px; background: var(--gold-soft); border: 1px solid var(--gold-line); border-radius: var(--radius); padding: 16px 20px; }
@@ -646,6 +646,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .ps-nums { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--ink-2); flex-wrap: wrap; }
 .pres-hint { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; background: var(--green-soft); color: var(--green-ink); border-radius: 10px; padding: 8px 12px; margin-top: -6px; }
 .pres-hint.over { background: var(--rose-soft); color: var(--rose-ink); }
+.pres-hint svg { flex: none; margin-top: 2px; }
 .tipos li.over .tipo-name { color: var(--rose-ink); }
 .tipo-row .de { font-weight: 500; color: var(--muted); font-size: 12px; }
 .pres-table .pres-input { width: 150px; max-width: 100%; text-align: right; border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px; font-family: var(--display); font-size: 16px; font-weight: 600; }
@@ -1211,6 +1212,10 @@ body.is-login .guia-btn { display: none; }
 .pt-datos b { font-variant-numeric: tabular-nums; }
 .pt-lote { list-style: none; margin: 8px 0; padding: 0; max-height: 45vh; overflow: auto; }
 .pt-lote li { display: grid; grid-template-columns: minmax(0, 1fr) 130px; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line-2); font-size: 13.5px; }
+/* Montos de la lista: el mismo campo que el resto de los formularios (antes salía el borde cuadrado del navegador) */
+.pt-lote input { width: 100%; min-width: 0; height: 42px; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 12px; background: var(--surface); color: var(--ink); text-align: right; font-size: 17px !important; outline: none; transition: border-color .15s, box-shadow .15s; }
+.pt-lote input:focus { border-color: var(--navy-3); box-shadow: 0 0 0 4px rgba(47, 75, 124, .12); }
+.pt-lote li { padding-right: 4px; }
 .pt-nota { margin: 12px 0 0; }
 .pt-borrar { display: flex; justify-content: flex-end; margin-top: 6px; }
 
@@ -1219,6 +1224,10 @@ body.is-login .guia-btn { display: none; }
 .pt-lista-mb option { padding: 5px 8px; border-radius: 6px; }
 
 .cat-buscar { margin-bottom: 6px; }
+/* Buscador dentro de un campo de formulario: un solo borde (el del contenedor), con el mismo alto y foco que los demás campos */
+.field .search { flex: none; height: 46px; border-width: 1.5px; border-radius: 12px; padding: 0 13px; transition: border-color .15s, box-shadow .15s; }
+.field .search:focus-within { border-color: var(--navy-3); box-shadow: 0 0 0 4px rgba(47, 75, 124, .12); }
+.field .search input, .field .search input:focus { border: 0; border-radius: 0; padding: 0; height: 100%; background: transparent; box-shadow: none; }
 
 /* Presupuesto por tipo de gasto */
 .pt-tipos td, .pt-tipos th { white-space: nowrap; }
@@ -1234,6 +1243,27 @@ body.is-login .guia-btn { display: none; }
 .pt-barra { width: 56px; height: 6px; border-radius: 3px; background: var(--line-2); overflow: hidden; display: inline-block; }
 .pt-barra > span { display: block; height: 100%; background: currentColor; border-radius: 3px; }
 .pt-tipos tfoot td { border-top: 1px solid var(--line); }
+/* Celular: la tabla cabe sin deslizarse (encabezados y nombres en dos líneas, solo el % sin la barra) */
+@media (max-width: 600px) {
+  .pt-tipos th, .pt-tipos td:first-child { white-space: normal; }
+  .pt-tipos th, .pt-tipos td { padding-left: 5px; padding-right: 5px; }
+  .pt-tipos td { font-size: 13px; }
+  .pt-tipos .pt-barra { display: none; }
+  .pt-cat { padding-left: 12px; }
+  /* la flecha queda a la izquierda aunque el nombre del tipo use dos líneas */
+  .pt-fila-tipo td:first-child { position: relative; padding-left: 22px; }
+  .pt-fila-tipo .pt-flecha { position: absolute; left: 4px; top: 50%; margin-top: -7px; margin-right: 0; }
+  /* Configuración → ítem y presupuesto: los dos montos caben al lado del ministerio */
+  .pres-table th, .pres-table td { padding-left: 6px; padding-right: 6px; }
+  .pres-table .pres-input { width: 100px; padding: 8px; }
+}
 
 .pres-cat-table .pres-cat-grupo td { background: var(--surface-2); }
 .pres-cat-table .pres-cat-nombre { padding-left: 22px; }
+
+/* Miembros en el celular: nacimiento y celular pasan bajo el nombre para que la tabla quepa y el lápiz de editar se vea */
+.miembros-table .m-movil { display: none; }
+@media (max-width: 600px) {
+  .miembros-table .m-col { display: none; }
+  .miembros-table .m-movil { display: block; margin-top: 2px; color: var(--muted); }
+}

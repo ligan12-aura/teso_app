@@ -354,6 +354,13 @@ export function monthPicker(mes, id = 'mes-picker') {
     <button type="button" class="icon-btn" data-dir="1" aria-label="Mes siguiente">${icon('chevR')}</button>
   </div>`;
 }
+// Grillas mes a mes (Diezmos, Pro templo): si no caben (celular), parten mostrando el mes elegido en vez de enero.
+// La columna de nombres es fija (sticky), así que se sigue viendo quién es quién.
+export function mostrarMesGrilla(root) {
+  const w = root.querySelector('.diezmo-wrap'), th = w?.querySelector('thead th.sel');
+  if (!w || !th || w.scrollWidth <= w.clientWidth) return;
+  w.scrollLeft = Math.max(0, th.offsetLeft + th.offsetWidth - w.clientWidth + 12);
+}
 export function bindMonthPicker(root, mes, onChange, id = 'mes-picker') {
   root.querySelector(`#${id}`)?.addEventListener('click', (e) => {
     const b = e.target.closest('[data-dir]');

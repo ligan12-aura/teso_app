@@ -1,6 +1,6 @@
 // Ofrenda pro templo: hermanos comprometidos a ofrendar un monto mensual para pagar el préstamo de la ampliación
 // del templo, lo que entrega cada uno mes a mes y cuánto cubre de la cuota del banco (solo tesorería).
-import { icon, esc, money, moneyShort, modal, formData, toast, confirmar, emptyState, fecha, chart, COLOR, pesos, formatoPesos, cap, mesLargo, monthPicker, bindMonthPicker, sinTildes, coincide } from '../ui.js';
+import { icon, esc, money, moneyShort, modal, formData, toast, confirmar, emptyState, fecha, chart, COLOR, pesos, formatoPesos, cap, mesLargo, monthPicker, bindMonthPicker, mostrarMesGrilla, sinTildes, coincide } from '../ui.js';
 import { call } from '../api.js';
 
 const MESES_C = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
@@ -133,6 +133,7 @@ export function render(root, ctx) {
   </article>`;
 
   // ---- eventos ----
+  mostrarMesGrilla(root);
   bindMonthPicker(root, mes, ctx.setMes);
   root.querySelector('[data-prestamo]').addEventListener('click', () => editarPrestamo(ctx, pr));
   root.querySelector('[data-nuevo]')?.addEventListener('click', () => editarCompromiso(ctx, null));
@@ -158,7 +159,7 @@ export function render(root, ctx) {
   if (canvasT) chart(canvasT, {
     type: 'bar',
     data: { labels: MESES_C.slice(0, hasta), datasets: [
-      { label: 'Comprometido', data: compPorMes.slice(0, hasta), backgroundColor: 'rgba(35,57,93,.25)', borderRadius: 5, maxBarThickness: 22, order: 2 },
+      { label: 'Comprometido', data: compPorMes.slice(0, hasta), backgroundColor: COLOR.navy + '40', borderRadius: 5, maxBarThickness: 22, order: 2 },
       { label: 'Recaudado', data: recPorMes.slice(0, hasta), backgroundColor: COLOR.ingreso, borderRadius: 5, maxBarThickness: 22, order: 1 }
     ] },
     options: {
