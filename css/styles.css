@@ -1217,3 +1217,5 @@ body.is-login .guia-btn { display: none; }
 .pt-buscar { margin-bottom: 6px; }
 .pt-lista-mb { height: auto; padding: 4px; }
 .pt-lista-mb option { padding: 5px 8px; border-radius: 6px; }
+
+.cat-buscar { margin-bottom: 6px; }

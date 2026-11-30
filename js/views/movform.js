@@ -1,4 +1,4 @@
-import { icon, esc, modal, formData, fileToPayload, toast, verArchivo, pesos, formatoPesos } from '../ui.js';
+import { icon, esc, modal, formData, fileToPayload, toast, verArchivo, pesos, formatoPesos, sinTildes, coincide } from '../ui.js';
 import { call, isDemo } from '../api.js';
 import { presupuestoMinisterio, presupuestoGeneral } from '../calc.js';
 
@@ -19,15 +19,18 @@ export function abrirFormMovimiento(opts) {
   const actsGen = esGeneral ? (data.actividades || []).filter((a) => !a.ministerioId && (a.estado !== 'cerrada' || a.id === mov?.actividadId)).sort((a, b) => b.fecha.localeCompare(a.fecha)) : [];
 
   const opt = (c, sel) => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`;
-  const catOptions = (tipo, sel) => {
+  // q: texto del buscador (filtra por categoría o por su tipo, sin tildes ni mayúsculas)
+  const catOptions = (tipo, sel, q = '') => {
     // en la tesorería general los diezmos se registran solo en el apartado Diezmos
     const fuera = (c) => c === reservada || (esGeneral && tipo === 'ingreso' && ['Diezmos', 'Diezmos especiales'].includes(c) && sel !== c);
-    const list = cats[tipo].filter((c) => !fuera(c));
-    const custom = sel && !list.includes(sel);
+    const pasa = (c, g = '') => !q || coincide(`${c} ${g}`, q);
+    const list = cats[tipo].filter((c) => !fuera(c) && pasa(c));
+    const custom = sel && !cats[tipo].includes(sel) && !q;
     const gr = esGeneral && data.grupos ? data.grupos[tipo] : null;
     const body = gr
-      ? gr.map(([g, cs]) => { const v = cs.filter((c) => !fuera(c)); return v.length ? `<optgroup label="${esc(g)}">${v.map((c) => opt(c, sel)).join('')}</optgroup>` : ''; }).join('')
+      ? gr.map(([g, cs]) => { const v = cs.filter((c) => !fuera(c) && pasa(c, g)); return v.length ? `<optgroup label="${esc(g)}">${v.map((c) => opt(c, sel)).join('')}</optgroup>` : ''; }).join('')
       : list.map((c) => opt(c, sel)).join('');
+    if (q && !body) return '<option value="">Ninguna categoría coincide</option><option value="__otra">Otra…</option>';
     return body + (custom ? `<option selected>${esc(sel)}</option>` : '') + '<option value="__otra">Otra…</option>';
   };
 
@@ -40,7 +43,9 @@ export function abrirFormMovimiento(opts) {
       <label class="field"><span>Monto ($)</span><input name="monto" inputmode="numeric" class="input-money" placeholder="0" value="${mov ? mov.monto : ''}" required></label>
       <label class="field"><span>Fecha</span><input type="date" name="fecha" value="${mov?.fecha || hoy}" max="${hoy}" required></label>
     </div>
-    <label class="field"><span>Categoría</span><select name="categoria">${catOptions(tipo0, mov?.categoria)}</select></label>
+    <label class="field"><span>Categoría</span>
+      ${esGeneral ? `<div class="search cat-buscar">${icon('search', 16)}<input type="search" data-buscar-cat placeholder="Escribe para buscar la categoría…" autocomplete="off" aria-label="Buscar categoría"></div>` : ''}
+      <select name="categoria">${catOptions(tipo0, mov?.categoria)}</select></label>
     <div class="pres-hint" data-pres hidden></div>
     <label class="field" data-otra hidden><span>Nombre de la categoría</span><input name="categoriaOtra" maxlength="40"></label>
     ${esGeneral && !opts.extra?.actividadId && actsGen.length ? `<label class="field"><span>Actividad <small class="muted">(opcional)</small></span><select name="actividadId"><option value="">— Ninguna —</option>${actsGen.map((a) => `<option value="${a.id}" ${a.id === mov?.actividadId ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select><small class="hint">Si es un gasto o ingreso de una actividad de la iglesia, queda en su resultado.</small></label>` : ''}
@@ -66,10 +71,23 @@ export function abrirFormMovimiento(opts) {
     onOpen(form) {
       const sel = form.categoria;
       const otra = form.querySelector('[data-otra]');
+      const bus = form.querySelector('[data-buscar-cat]');
       form.querySelectorAll('[name=tipo]').forEach((r) => r.addEventListener('change', () => {
+        if (bus) bus.value = '';
         sel.innerHTML = catOptions(form.tipo.value);
         otra.hidden = true;
       }));
+      // buscador: deja en la lista solo las categorías que coinciden (si queda una, se elige sola)
+      bus?.addEventListener('input', () => {
+        const previa = sel.value;
+        sel.innerHTML = catOptions(form.tipo.value, previa, sinTildes(bus.value.trim()));
+        const reales = [...sel.options].filter((o) => o.value && o.value !== '__otra');
+        if (reales.length === 1) sel.value = reales[0].value;
+        else if (![...sel.options].some((o) => o.value === previa)) sel.value = reales[0]?.value || '';
+        otra.hidden = sel.value !== '__otra';
+        sel.dispatchEvent(new Event('change'));
+      });
+      bus?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sel.focus(); } });
       sel.addEventListener('change', () => { otra.hidden = sel.value !== '__otra'; if (!otra.hidden) form.categoriaOtra.focus(); });
       formatoPesos(form.monto);
       // Muestra cuánto queda del presupuesto del mes y avisa si el gasto lo supera
