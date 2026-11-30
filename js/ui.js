@@ -356,10 +356,18 @@ export function monthPicker(mes, id = 'mes-picker') {
 }
 // Grillas mes a mes (Diezmos, Pro templo): si no caben (celular), parten mostrando el mes elegido en vez de enero.
 // La columna de nombres es fija (sticky), así que se sigue viendo quién es quién.
-export function mostrarMesGrilla(root) {
+// Con «clave» (pantalla y mes), al redibujar por un filtro o el buscador se conserva donde estaba la persona
+// y solo se vuelve a llevar al mes elegido cuando cambia el mes.
+let grillaEstado = { clave: '', scroll: 0 };
+export function mostrarMesGrilla(root, clave = '') {
   const w = root.querySelector('.diezmo-wrap'), th = w?.querySelector('thead th.sel');
-  if (!w || !th || w.scrollWidth <= w.clientWidth) return;
+  if (!w) return;
+  w.addEventListener('scroll', () => { grillaEstado.scroll = w.scrollLeft; }, { passive: true });
+  if (clave && clave === grillaEstado.clave) { w.scrollLeft = grillaEstado.scroll; return; }
+  grillaEstado = { clave, scroll: 0 };
+  if (!th || w.scrollWidth <= w.clientWidth) return;
   w.scrollLeft = Math.max(0, th.offsetLeft + th.offsetWidth - w.clientWidth + 12);
+  grillaEstado.scroll = w.scrollLeft;
 }
 export function bindMonthPicker(root, mes, onChange, id = 'mes-picker') {
   root.querySelector(`#${id}`)?.addEventListener('click', (e) => {

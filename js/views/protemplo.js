@@ -133,13 +133,15 @@ export function render(root, ctx) {
   </article>`;
 
   // ---- eventos ----
-  mostrarMesGrilla(root);
+  mostrarMesGrilla(root, `protemplo|${mes}`);
   bindMonthPicker(root, mes, ctx.setMes);
   root.querySelector('[data-prestamo]').addEventListener('click', () => editarPrestamo(ctx, pr));
   root.querySelector('[data-nuevo]')?.addEventListener('click', () => editarCompromiso(ctx, null));
   root.querySelector('[data-lote]')?.addEventListener('click', () => registrarLote(ctx, mes, vigentes(mes), dado));
   root.querySelectorAll('[data-editar]').forEach((b) => b.addEventListener('click', () => editarCompromiso(ctx, comps.find((c) => c.id === b.dataset.editar))));
+  root.querySelectorAll('.dg-celda.baja[data-aporte]').forEach((b) => { b.title = 'Fuera del compromiso'; b.removeAttribute('tabindex'); });
   root.querySelectorAll('[data-aporte]').forEach((b) => b.addEventListener('click', () => {
+    if (b.classList.contains('baja')) return; // mes fuera del compromiso: no se registra aporte ahí
     const c = comps.find((x) => x.id === b.dataset.aporte);
     if (b.classList.contains('futuro') && b.dataset.mes > sumarMes(hoyMes, 12)) return;
     if (c) aporteDelMes(ctx, c, b.dataset.mes, deComp[c.id]?.[b.dataset.mes] || []);

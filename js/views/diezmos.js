@@ -344,7 +344,7 @@ export function render(root, ctx) {
   }));
   mp.querySelector('[data-sel-mes]').addEventListener('change', (e) => irA(anio, +e.target.value));
   mp.querySelector('[data-sel-anio]').addEventListener('change', (e) => irA(+e.target.value, mi + 1));
-  mostrarMesGrilla(root);
+  mostrarMesGrilla(root, `diezmos|${mes}`);
   root.querySelector('[data-lote]')?.addEventListener('click', () => registrarLote(ctx));
   root.querySelector('[data-historial]')?.addEventListener('click', () => importarHistorialDiezmos(ctx));
   root.querySelector('[data-wsp]')?.addEventListener('click', () => abrirReportesWsp(ctx, anio));
