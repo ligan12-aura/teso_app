@@ -2536,7 +2536,14 @@ var TesoCore = (function () {
       if (!p.aplicar) return { total: cambios.length, resumen: resumen };
       var now = env.now();
       cambios.forEach(function (c) { update('MovimientosGenerales', c.m.id, { categoria: c.nueva, grupo: grupoDe('gasto', c.nueva), actualizadoEn: now }); });
-      return { total: cambios.length, resumen: resumen, aplicado: true };
+      // los que ya tenían una categoría vigente quedan con el nombre de su tipo nuevo
+      var tipos = 0;
+      all('MovimientosGenerales').forEach(function (m) {
+        if (m.tipo !== 'gasto') return;
+        var g = grupoDe('gasto', m.categoria);
+        if (m.grupo !== g) { update('MovimientosGenerales', m.id, { grupo: g }); tipos++; }
+      });
+      return { total: cambios.length, resumen: resumen, tiposActualizados: tipos, aplicado: true };
     }
 
     // ---------------- Archivos (boletas) ----------------
