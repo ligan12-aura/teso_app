@@ -116,9 +116,11 @@ var TesoCore = (function () {
       case 'Mantención vehículo': case 'Combustible': case 'Seguro y permisos vehículo': return 'Mantención furgón';
       case 'Aportes a la denominación':
         if (si(/SEMINARIO|ITB/)) return 'Aporte seminario';
-        if (si(/MENSAJERO/)) return si(/ASOCIACI|URPAB/) ? 'Mensajero Asociación' : 'Mensajero Convención';
-        return si(/ASOCIACI|URPAB/) ? 'Aporte Asociación' : 'Aporte Convención';
-      case 'Aportes a instituciones': return si(/HOGAR.*NI[NÑ]AS?|NINAS/) ? 'Hogar de Niñas' : si(/ANCIAN|FREIRE/) ? 'Hogar de Ancianas Freire' : 'Acción social';
+        // UNIBA = Asociación; UBACH (plan cooperativo) = Convención
+        if (si(/MENSAJERO/)) return si(/ASOCIACI|URPAB|UNIBA/) ? 'Mensajero Asociación' : 'Mensajero Convención';
+        return si(/ASOCIACI|URPAB|UNIBA/) ? 'Aporte Asociación' : 'Aporte Convención';
+      // Fundación Divino Refugio = Hogar de Ancianas Freire; Hogar Bautista y Fundación para Amar = Hogar de Niñas
+      case 'Aportes a instituciones': return si(/DIVINO REFUGIO|ANCIAN|FREIRE/) ? 'Hogar de Ancianas Freire' : si(/HOGAR BAUTISTA|PARA AMAR|NINA/) ? 'Hogar de Niñas' : 'Acción social';
       case 'Escuela dominical': return si(/INFANTIL/) ? 'Ministerio infantil' : 'Literatura escuela dominical';
       case 'Misiones':
         if (si(/PUREN/)) return si(/ARRIENDO/) ? 'Arriendo misión Purén' : si(/VIAJE|PASAJE/) ? 'Viajes misión Purén' : si(/IMPOS/) ? 'Imposiciones misionero Purén' : 'Misioneros Purén';
