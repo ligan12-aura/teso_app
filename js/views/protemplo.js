@@ -2,6 +2,7 @@
 // del templo, lo que entrega cada uno mes a mes y cuánto cubre de la cuota del banco (solo tesorería).
 import { icon, esc, money, moneyShort, modal, formData, toast, confirmar, emptyState, fecha, chart, COLOR, pesos, formatoPesos, cap, mesLargo, monthPicker, bindMonthPicker, mostrarMesGrilla, sinTildes, coincide } from '../ui.js';
 import { call } from '../api.js';
+import { numeroWsp } from './diezmosWsp.js';
 
 const MESES_C = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const pad = (n) => String(n).padStart(2, '0');
@@ -69,6 +70,7 @@ export function render(root, ctx) {
     <div class="head-actions">
       ${monthPicker(mes)}
       <button class="btn btn-ghost" data-prestamo>${icon('church', 16)} Préstamo</button>
+      <button class="btn btn-ghost" data-recordar ${comps.some((c) => c.activo === true || c.activo === 'si') ? '' : 'disabled'}>${icon('send', 16)} Recordatorio por WhatsApp</button>
       <button class="btn btn-ghost" data-nuevo ${data.miembros.length ? '' : 'disabled'}>${icon('plus', 16)} Nuevo comprometido</button>
       <button class="btn btn-primary" data-lote ${vigentes(mes).length ? '' : 'disabled'}>${icon('plus', 16)} Registrar aportes</button>
     </div>
@@ -136,6 +138,7 @@ export function render(root, ctx) {
   mostrarMesGrilla(root, `protemplo|${mes}`);
   bindMonthPicker(root, mes, ctx.setMes);
   root.querySelector('[data-prestamo]').addEventListener('click', () => editarPrestamo(ctx, pr));
+  root.querySelector('[data-recordar]')?.addEventListener('click', () => abrirRecordatorios(ctx, comps, dado));
   root.querySelector('[data-nuevo]')?.addEventListener('click', () => editarCompromiso(ctx, null));
   root.querySelector('[data-lote]')?.addEventListener('click', () => registrarLote(ctx, mes, vigentes(mes), dado));
   root.querySelectorAll('[data-editar]').forEach((b) => b.addEventListener('click', () => editarCompromiso(ctx, comps.find((c) => c.id === b.dataset.editar))));
@@ -351,6 +354,142 @@ function editarPrestamo(ctx, pr) {
       await call('saveProTemplo', { prestamo: pesos(d.prestamo), cuota: pesos(d.cuota), cuotas: Number(d.cuotas) || 0, primeraCuota: d.primeraCuota, nota: d.nota });
       toast('Datos del préstamo guardados');
       await ctx.refresh();
+    }
+  });
+}
+
+// ---------------- Recordatorio por WhatsApp a los comprometidos ----------------
+// Plantilla para Meta (envío automático): {{1}} nombre, {{2}} monto mensual, {{3}} lo pendiente con sus meses
+export const PLANTILLA_TEMPLO_META = `Hola {{1}}, bendiciones. Te escribimos de la Tesorería de la Iglesia Bautista El Redentor para recordarte tu compromiso con la ofrenda pro templo de {{2}} mensuales para la ampliación del templo. Según nuestros registros tienes pendiente {{3}}. Si ya lo entregaste, por favor avísale al tesorero para revisarlo. ¡Gracias por tu fidelidad!
+
+Este es un mensaje automático y las respuestas a este número no se revisan. Ante cualquier duda o consulta, contactar directamente al tesorero Miguel Argomedo: +56 9 8519 5729.`;
+const MENSAJE_TEMPLO = 'Hola {nombre}, bendiciones. Te escribimos de la Tesorería de la Iglesia Bautista El Redentor para recordarte, con cariño, tu compromiso con la ofrenda pro templo de {monto} mensuales para la ampliación del templo. Según nuestros registros tienes pendiente {pendiente}. Si ya lo entregaste, por favor avísanos para revisarlo. ¡Gracias por tu fidelidad y tu aporte! Dios te bendiga.';
+const CLAVE_MSG = 'teso_msg_templo';
+// a un matrimonio se le habla en plural
+const PLURAL_T = [
+  [/\b(T|t)e escribimos\b/g, (m, t) => (t === 'T' ? 'Les' : 'les') + ' escribimos'],
+  [/\brecordarte\b/g, 'recordarles'], [/\btienes\b/g, 'tienen'], [/\bentregaste\b/g, 'entregaron'],
+  [/\bavísanos\b/g, 'avísennos'], [/\bestás\b/g, 'están'], [/\bavísale\b/g, 'avísenle'], [/\bDios te bendiga\b/g, 'Dios los bendiga'],
+  [/\b(T|t)us\b/g, (m, t) => (t === 'T' ? 'Sus' : 'sus')], [/\b(T|t)u\b/g, (m, t) => (t === 'T' ? 'Su' : 'su')]
+];
+const enPluralT = (t) => PLURAL_T.reduce((a, [re, por]) => a.replace(re, por), t);
+const MESES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const listaMeses = (ms) => { const n = ms.map((m) => MESES_L[+m.slice(5, 7) - 1] + (m.slice(0, 4) !== ms[ms.length - 1].slice(0, 4) ? ' ' + m.slice(0, 4) : '')); return n.length > 1 ? n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1] : n[0] || ''; };
+
+function abrirRecordatorios(ctx, comps, dado) {
+  const { data } = ctx;
+  const hoyMes = data.hoy.slice(0, 7);
+  const porId = Object.fromEntries(data.miembros.map((m) => [m.id, m]));
+  let filtro = 'atrasados';
+  const srv = { activo: false, enviados: {}, estados: {} };
+  const local = () => { try { return JSON.parse(localStorage.getItem('teso_templo_env_' + hoyMes) || '{}'); } catch { return {}; } };
+  const marcarLocal = (k) => { try { const e = local(); e[k] = data.hoy; localStorage.setItem('teso_templo_env_' + hoyMes, JSON.stringify(e)); } catch { /* sin almacenamiento */ } };
+  const enviados = () => (srv.activo ? srv.enviados : local());
+  let plantilla = (() => { try { return localStorage.getItem(CLAVE_MSG) || MENSAJE_TEMPLO; } catch { return MENSAJE_TEMPLO; } })();
+  // comprometidos vigentes con lo que deben (meses vencidos sin el monto completo)
+  const filas = comps.filter((c) => c.activo === true || c.activo === 'si').map((c) => {
+    const meses = []; let deuda = 0;
+    for (let m = c.desde; m < hoyMes && (!c.hasta || m <= c.hasta); m = sumarMes(m, 1)) {
+      const d = dado(c, m);
+      if (d < c.monto) { meses.push(m); deuda += c.monto - d; }
+    }
+    const personas = [c.miembroId, c.conyugeId].filter(Boolean).map((id) => porId[id]).filter(Boolean)
+      .map((p) => ({ id: p.id, nombre: p.nombre, numero: numeroWsp(p.celular), revisar: p.celularRevisar === 'si' }));
+    return { c, meses, deuda, personas, matrimonio: personas.length > 1, saludo: personas.length ? personas.map((p) => p.nombre.split(' ')[0]).join(' y ') : (c.nombre || '').split(' ')[0] };
+  });
+  const pendienteTxt = (f) => `${money(f.deuda)} (${f.meses.length === 1 ? 'el mes de ' : 'los meses de '}${listaMeses(f.meses)})`;
+  const mensaje = (f) => {
+    // a quien está al día no se le menciona lo pendiente
+    const base = f.meses.length ? plantilla : plantilla.replace(/Según nuestros registros tienes pendiente \{pendiente\}\.?/, 'Según nuestros registros estás al día.').replace(/\s*Si ya lo entregaste[^.]*\./, '');
+    const t = base.replace(/\{nombre\}/g, f.saludo).replace(/\{monto\}/g, money(f.c.monto)).replace(/\{pendiente\}/g, f.meses.length ? pendienteTxt(f) : 'ningún mes atrasado');
+    return f.matrimonio ? enPluralT(t) : t;
+  };
+  const parametros = (f) => [f.saludo, money(f.c.monto), f.meses.length ? pendienteTxt(f) : 'ningún mes atrasado'];
+  return modal({
+    title: 'Recordatorio pro templo por WhatsApp',
+    wide: true,
+    hideFooter: true,
+    body: `<p class="muted">Recordatorio para los comprometidos con la ofrenda pro templo. Por defecto se muestran los <b>atrasados</b> (meses vencidos sin el aporte completo).</p>
+      <div class="note" data-modo-t>${icon('info', 16)}<span>Cargando…</span></div>
+      <div class="filters"><div class="seg seg-sm">${[['atrasados', 'Atrasados'], ['todos', 'Todos los vigentes']].map(([k, l]) => `<label><input type="radio" name="frt" value="${k}" ${k === filtro ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
+        <button type="button" class="btn btn-soft-green btn-sm" data-todos-t hidden>${icon('send', 14)} Enviar a todos los de la lista</button></div>
+      <details class="wsp-editar" data-editar-t><summary>${icon('edit', 14)} Editar el mensaje</summary>
+        <textarea rows="6" data-plantilla-t>${esc(plantilla)}</textarea>
+        <p class="muted small">Puedes usar <code>{nombre}</code> <code>{monto}</code> <code>{pendiente}</code>. A un matrimonio se le escribe en plural. <button type="button" class="link-btn" data-restaurar-t>Volver al mensaje original</button></p></details>
+      <div class="wsp-vista" data-vista-t hidden></div>
+      <ul class="wsp-lista" data-lista-t></ul>`,
+    onOpen(f) {
+      const lista = f.querySelector('[data-lista-t]'), vista = f.querySelector('[data-vista-t]');
+      const pintar = () => {
+        const env = enviados();
+        const vis = filas.filter((x) => filtro === 'todos' || x.meses.length);
+        lista.innerHTML = vis.length ? vis.map((x) => `<li>
+          <div class="wsp-quien"><b>${x.matrimonio ? '💍 ' : ''}${esc(x.c.nombre)}</b><small class="muted">${x.meses.length ? `<span class="wsp-cat irregular">${x.meses.length} mes${x.meses.length === 1 ? '' : 'es'} atrasado${x.meses.length === 1 ? '' : 's'}</span> falta ${money(x.deuda)} · ${esc(listaMeses(x.meses))}` : '<span class="wsp-cat constante">Al día</span>'} · ${money(x.c.monto)} al mes</small></div>
+          <div class="wsp-acciones">
+            <button type="button" class="link-btn" data-ver-t="${esc(x.c.id)}">${icon('eye', 14)} Ver</button>
+            ${x.personas.length ? x.personas.map((p) => {
+              const k = x.c.id + ':' + p.id;
+              if (!p.numero) return `<span class="muted small">${icon('alert', 13)} ${esc(p.nombre.split(' ')[0])} sin celular válido</span>`;
+              if (srv.activo && !x.meses.length) return '<span class="muted small">Al día: no se envía</span>';
+              if (p.revisar && srv.activo) return `<span class="muted small" title="Confírmalo en Diezmos → Reportes por WhatsApp">${icon('alert', 13)} Celular por confirmar</span>`;
+              return `<button type="button" class="btn btn-sm ${env[k] ? 'btn-ghost' : 'btn-soft-green'}" data-enviar-t="${esc(x.c.id)}" data-persona="${p.id}" title="+${esc(p.numero)}">${env[k] ? `${icon('check', 14)} Enviado` : `${icon('send', 14)} Enviar`}${x.personas.length > 1 ? ` a ${esc(p.nombre.split(' ')[0])}` : ''}</button>`;
+            }).join('') : `<span class="muted small">${icon('alert', 13)} No es miembro: sin celular registrado</span>`}
+          </div></li>`).join('') : `<li class="muted">${filtro === 'atrasados' ? '¡Nadie está atrasado!' : 'No hay comprometidos vigentes'}</li>`;
+        f.querySelector('[data-todos-t]').hidden = !srv.activo || !vis.some((x) => x.personas.some((p) => p.numero && !p.revisar));
+        lista.querySelectorAll('[data-ver-t]').forEach((b) => b.addEventListener('click', () => {
+          const x = filas.find((y) => y.c.id === b.dataset.verT);
+          const texto = srv.activo ? PLANTILLA_TEMPLO_META.replace(/\{\{(\d)\}\}/g, (m, n) => parametros(x)[+n - 1] ?? m) : mensaje(x);
+          vista.hidden = false;
+          vista.innerHTML = `<header><b>Mensaje para ${esc(x.c.nombre)}</b><button type="button" class="icon-btn sm" data-cerrar-v aria-label="Cerrar">${icon('x', 15)}</button></header><pre>${esc(srv.activo && x.matrimonio ? enPluralT(texto) : texto)}</pre>`;
+          vista.querySelector('[data-cerrar-v]').addEventListener('click', () => { vista.hidden = true; });
+        }));
+        lista.querySelectorAll('[data-enviar-t]').forEach((b) => b.addEventListener('click', async () => {
+          const x = filas.find((y) => y.c.id === b.dataset.enviarT);
+          const p = x.personas.find((y) => y.id === b.dataset.persona);
+          await enviarUno(x, p, b);
+          pintar();
+        }));
+      };
+      const enviarUno = async (x, p, b) => {
+        const k = x.c.id + ':' + p.id;
+        if (srv.activo) {
+          if (enviados()[k] && !confirm(`A ${p.nombre} ya se le envió el recordatorio este mes. ¿Enviarlo de nuevo?`)) return false;
+          if (b) { b.disabled = true; b.classList.add('loading'); }
+          try {
+            const r = await call('enviarRecordatorioTemplo', { mes: hoyMes, clave: k, miembroId: p.id, parametros: parametros(x) });
+            srv.enviados[k] = r.fecha; toast(`Recordatorio enviado a ${p.nombre}`); return true;
+          } catch (er) { toast(er.message, 'err'); return false; }
+        }
+        window.open(`https://wa.me/${p.numero}?text=${encodeURIComponent(mensaje(x))}`, '_blank', 'noopener');
+        marcarLocal(k);
+        return true;
+      };
+      f.querySelector('[data-todos-t]').addEventListener('click', async (e) => {
+        const b = e.currentTarget;
+        const vis = filas.filter((x) => filtro === 'todos' || x.meses.length);
+        const env = enviados();
+        const pend = vis.filter((x) => x.meses.length).flatMap((x) => x.personas.filter((p) => p.numero && !p.revisar && !env[x.c.id + ':' + p.id]).map((p) => ({ x, p })));
+        if (!pend.length) return toast('Todos los de la lista ya recibieron el recordatorio este mes');
+        if (!confirm(`Se enviará el recordatorio por WhatsApp a ${pend.length} celular${pend.length === 1 ? '' : 'es'}. ¿Continuar?`)) return;
+        b.disabled = true; let ok = 0;
+        for (const [i, { x, p }] of pend.entries()) { b.textContent = `Enviando ${i + 1} de ${pend.length}…`; if (await enviarUno(x, p)) ok++; }
+        b.disabled = false; b.innerHTML = `${icon('send', 14)} Enviar a todos los de la lista`;
+        toast(`${ok} recordatorio${ok === 1 ? '' : 's'} enviado${ok === 1 ? '' : 's'}`);
+        pintar();
+      });
+      f.querySelectorAll('[name=frt]').forEach((r) => r.addEventListener('change', () => { filtro = r.value; pintar(); }));
+      const ta = f.querySelector('[data-plantilla-t]');
+      ta.addEventListener('input', () => { plantilla = ta.value; try { localStorage.setItem(CLAVE_MSG, plantilla); } catch { /* */ } });
+      f.querySelector('[data-restaurar-t]').addEventListener('click', () => { plantilla = MENSAJE_TEMPLO; ta.value = plantilla; try { localStorage.removeItem(CLAVE_MSG); } catch { /* */ } });
+      const modo = f.querySelector('[data-modo-t]');
+      const ponerModo = () => {
+        modo.querySelector('span').innerHTML = srv.activo
+          ? 'Envío <b>automático</b> desde el WhatsApp de la iglesia con la plantilla aprobada por Meta.'
+          : '«Enviar» abre WhatsApp con el mensaje listo para mandarlo desde tu teléfono. El envío automático se activa cuando Meta apruebe la plantilla del recordatorio.';
+        f.querySelector('[data-editar-t]').hidden = srv.activo;
+      };
+      pintar(); ponerModo();
+      call('temploEstado', { mes: hoyMes }).then((r) => { Object.assign(srv, { activo: !!r.activo, enviados: r.enviados || {}, estados: r.estados || {} }); ponerModo(); pintar(); }).catch(() => { /* demo o sin servidor: modo manual */ });
     }
   });
 }

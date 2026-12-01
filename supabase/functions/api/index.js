@@ -100,7 +100,9 @@ const WSP_IDIOMA = Deno.env.get('WSP_IDIOMA') || 'es';
 // Plantilla opcional en plural para los matrimonios (Les compartimos… sus diezmos…); sin ella se usa la general
 const WSP_PLANTILLA_PLURAL = Deno.env.get('WSP_PLANTILLA_PLURAL') || '';
 const MAX_RESPUESTAS = 300; // respuestas guardadas (las más antiguas se borran)
-const WSP_ACCIONES = { wspEstado: 1, enviarWhatsapp: 1, wspReiniciar: 1, wspRespuestas: 1, wspRespuestasLeidas: 1 };
+// Recordatorio de la ofrenda pro templo a los comprometidos atrasados: plantilla aprobada por Meta (WSP_PLANTILLA_TEMPLO)
+const WSP_PLANTILLA_TEMPLO = Deno.env.get('WSP_PLANTILLA_TEMPLO') || '';
+const WSP_ACCIONES = { wspEstado: 1, enviarWhatsapp: 1, wspReiniciar: 1, wspRespuestas: 1, wspRespuestasLeidas: 1, temploEstado: 1, enviarRecordatorioTemplo: 1 };
 // Respuesta automática a quien escriba al número de la iglesia (una vez al día por persona; gratis dentro de 24 h)
 const WSP_RESPUESTA = Deno.env.get('WSP_RESPUESTA') || 'Hola, este número es solo para envíos automáticos de la Tesorería de la Iglesia Bautista El Redentor y aquí no se revisan los mensajes. Para cualquier duda o consulta, contacta directamente al tesorero Miguel Argomedo: +56 9 8519 5729. ¡Bendiciones!';
 
@@ -224,10 +226,23 @@ async function whatsapp(action, body) {
       if (sin.length) { try { await guardarCambios(version, versionLimites, alm.cambios()); } catch (e) { if (e === CONFLICTO && intento < INTENTOS) continue; throw e; } }
       return { ok: true, data: { marcadas: sin.length } };
     }
-    const anio = /^\d{4}$/.test(String(p.anio)) ? String(p.anio) : '';
-    if (!anio) return { ok: false, error: 'Año inválido', code: 'ERR' };
-    const activo = !!(WSP_TOKEN && WSP_PHONE_ID);
+    // los recordatorios pro templo se registran por mes ("templo-AAAA-MM"); los resúmenes de diezmos, por año
+    const templo = action === 'temploEstado' || action === 'enviarRecordatorioTemplo';
+    const anio = templo
+      ? (/^\d{4}-\d{2}$/.test(String(p.mes)) ? 'templo-' + String(p.mes) : '')
+      : (/^\d{4}$/.test(String(p.anio)) ? String(p.anio) : '');
+    if (!anio) return { ok: false, error: templo ? 'Mes inválido' : 'Año inválido', code: 'ERR' };
+    const activo = !!(WSP_TOKEN && WSP_PHONE_ID && (!templo || WSP_PLANTILLA_TEMPLO));
     const deAnio = alm.store.read('_wsp').filter((x) => x.anio === anio);
+
+    if (action === 'temploEstado') {
+      const enviados = {}, estados = {};
+      deAnio.forEach((x) => {
+        enviados[x.clave] = String(x.t || '').slice(0, 10);
+        if (x.estado) estados[x.clave] = { estado: x.estado, error: x.error || '' };
+      });
+      return { ok: true, data: { activo, enviados, estados, plantilla: WSP_PLANTILLA_TEMPLO } };
+    }
 
     if (action === 'wspEstado') {
       const enviados = {}, estados = {};
@@ -242,11 +257,13 @@ async function whatsapp(action, body) {
       try { await guardarCambios(version, versionLimites, alm.cambios()); } catch (e) { if (e === CONFLICTO && intento < INTENTOS) continue; throw e; }
       return { ok: true, data: { reiniciados: deAnio.length } };
     }
-    // enviarWhatsapp
-    if (!activo) return { ok: false, error: 'El envío automático por WhatsApp aún no está configurado.', code: 'ERR' };
+    // enviarWhatsapp / enviarRecordatorioTemplo
+    if (!activo) return { ok: false, error: templo ? 'El recordatorio automático aún no está configurado (falta la plantilla aprobada por Meta).' : 'El envío automático por WhatsApp aún no está configurado.', code: 'ERR' };
     const clave = String(p.clave || '').slice(0, 200);
     const mb = alm.store.read('Miembros').find((x) => x.id === String(p.miembroId || ''));
     if (!mb || !clave) return { ok: false, error: 'Miembro no encontrado', code: 'ERR' };
+    // el recordatorio va solo a quien tiene un compromiso pro templo vigente
+    if (templo && !alm.store.read('CompromisosTemplo').some((c) => (c.miembroId === mb.id || c.conyugeId === mb.id) && (c.activo === true || c.activo === 'true'))) return { ok: false, error: `${mb.nombre} no tiene un compromiso pro templo vigente.`, code: 'ERR' };
     const numero = numeroWsp(mb.celular);
     if (!numero) return { ok: false, error: `${mb.nombre} no tiene un celular válido en su ficha.`, code: 'ERR' };
     // un celular cambiado por alguien que no es de tesorería se confirma antes de enviarle sus diezmos
@@ -262,7 +279,7 @@ async function whatsapp(action, body) {
         headers: { Authorization: `Bearer ${WSP_TOKEN}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messaging_product: 'whatsapp', to: numero, type: 'template',
-          template: { name: p.plural && WSP_PLANTILLA_PLURAL ? WSP_PLANTILLA_PLURAL : WSP_PLANTILLA, language: { code: WSP_IDIOMA }, components: [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text })) }] }
+          template: { name: templo ? WSP_PLANTILLA_TEMPLO : p.plural && WSP_PLANTILLA_PLURAL ? WSP_PLANTILLA_PLURAL : WSP_PLANTILLA, language: { code: WSP_IDIOMA }, components: [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text })) }] }
         })
       }).catch(() => null);
       const r = res && (await res.json().catch(() => null));
