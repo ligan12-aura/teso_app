@@ -43,9 +43,14 @@ export function resumenActividadGeneral(data, a) {
   // quien está a cargo de un adulto queda pagado cuando paga el adulto
   const porId = Object.fromEntries(ins.map((x) => [x.id, x]));
   const pagado = (x) => !!(x.movId || (x.cargoDe && porId[x.cargoDe]?.movId));
+  // sin cuota (cuota total 0 y sin pago): no queda pendiente ni cuenta para "Cuotas pagadas"
+  const responsable = (x) => (x.cargoDe && porId[x.cargoDe]) || x;
+  const sinCuota = (x) => { const y = responsable(x); return !y.movId && cuotaTotal(a, ins, y) === 0; };
+  const conCuota = ins.filter((x) => !sinCuota(x)).length;
   const pagados = ins.filter(pagado).length;
-  const porCobrar = ins.filter((x) => !x.cargoDe && !x.movId).reduce((s, x) => s + cuotaTotal(a, ins, x), 0);
-  return { ins, movs, cuotas, otrosIngresos, gastos, pagados, pagado, ingresos: cuotas + otrosIngresos, resultado: cuotas + otrosIngresos - gastos, porCobrar };
+  // lo que falta: las cuotas no pagadas y, si cambió la actividad después de un pago, la diferencia de quien pagó de menos
+  const porCobrar = ins.filter((x) => !x.cargoDe || !porId[x.cargoDe]).reduce((s, x) => s + (x.movId ? Math.max(0, cuotaTotal(a, ins, x) - (Number(x.pagoMonto) || 0)) : cuotaTotal(a, ins, x)), 0);
+  return { ins, movs, cuotas, otrosIngresos, gastos, pagados, pagado, sinCuota, conCuota, ingresos: cuotas + otrosIngresos, resultado: cuotas + otrosIngresos - gastos, porCobrar };
 }
 
 // Pestañas de la tesorería general (Libro · Actividades)
@@ -126,6 +131,8 @@ function editarActividad(ctx, a = null) {
   partesAct.forEach((pt) => { if (pt.tipo && pt.tipo !== 'otro' && precioTipo[pt.tipo] === undefined) { precioTipo[pt.tipo] = pt.precio; ninoTipo[pt.tipo] = pt.precioNino; } });
   let extras = partesAct.filter((pt) => !pt.tipo || pt.tipo === 'otro').map((pt) => ({ ...pt }));
   const elegidasIni = new Set(partesAct.map((pt) => pt.id));
+  // partes que ya se podían elegir antes de editar: si no estaban marcadas, se quitaron a propósito
+  const posiblesIni = new Set(varios ? partesPosibles(a.fecha, a.fechaFin, [...new Set(partesAct.map((pt) => pt.tipo))]).map((pt) => pt.id) : []);
   const fmt = (v) => (v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('es-CL'));
   return modal({
     title: a ? 'Editar actividad' : 'Nueva actividad de la iglesia',
@@ -157,7 +164,7 @@ function editarActividad(ctx, a = null) {
         </tbody></table>
         <p class="muted small">En "Niños" deja vacío si pagan lo mismo; 0 = gratis.</p>
         <h4 class="act-sub">Partes de la actividad</h4>
-        <p class="muted small">Marca las que corresponden (por ejemplo, si el primer día se llega en la tarde, sin almuerzo). Cada inscrito queda con todas las marcadas y después le quitas las que no use.</p>
+        <p class="muted small">Marca las que corresponden (por ejemplo, si el primer día se llega en la tarde, sin almuerzo). Cada inscrito queda con todas las marcadas y después le quitas las que no use. Quien ya pagó no queda inscrito en las partes que agregues después.</p>
         <ul class="act-partes" data-partes></ul>
         <div data-extras></div>
         <button type="button" class="link-btn" data-extra>${icon('plus', 14)} Agregar otro cobro (transporte, polera…)</button>
@@ -168,7 +175,8 @@ function editarActividad(ctx, a = null) {
     submitLabel: a ? 'Guardar' : 'Crear actividad',
     onOpen(f) {
       formatoPesos(f.cuota); formatoPesos(f.cuotaNinos);
-      f.querySelectorAll('[data-precio], [data-nino]').forEach((i) => formatoPesos(i));
+      f.querySelectorAll('[data-precio]').forEach((i) => formatoPesos(i));
+      f.querySelectorAll('[data-nino]').forEach((i) => formatoPesos(i, { cero: true }));
       f.ninosDistinta.addEventListener('change', () => { f.querySelector('[data-cuota-ninos]').hidden = !f.ninosDistinta.checked; });
       const modo = () => f.querySelector('[name=modo]:checked').value;
       f.querySelectorAll('[name=modo]').forEach((r) => r.addEventListener('change', () => {
@@ -181,19 +189,21 @@ function editarActividad(ctx, a = null) {
       const precio = (k) => pesos(f.querySelector(`[data-precio="${k}"]`).value);
       const nino = (k) => { const v = f.querySelector(`[data-nino="${k}"]`).value.trim(); return v === '' ? null : pesos(v); };
       const posibles = () => partesPosibles(f.desde.value, f.hasta.value, tipos());
+      const diasRango = () => (f.desde.value && f.hasta.value ? Math.round((new Date(f.hasta.value + 'T12:00:00') - new Date(f.desde.value + 'T12:00:00')) / 864e5) + 1 : 0);
       const pintar = () => {
         const lista = posibles();
         f.querySelector('[data-partes]').innerHTML = lista.length ? lista.map((pt) => {
-          const on = marcadas.has(pt.id) ? marcadas.get(pt.id) : (varios ? elegidasIni.has(pt.id) || (!partesAct.some((x) => x.tipo === pt.tipo) && pt.defecto) : pt.defecto);
+          const on = marcadas.has(pt.id) ? marcadas.get(pt.id) : (elegidasIni.has(pt.id) || (!posiblesIni.has(pt.id) && pt.defecto));
           return `<li><label class="check"><input type="checkbox" data-parte="${pt.id}" ${on ? 'checked' : ''}> ${esc(pt.nombre)}</label><span class="muted">${money(precio(pt.tipo))}${nino(pt.tipo) !== null ? ` · niños ${nino(pt.tipo) ? money(nino(pt.tipo)) : 'gratis'}` : ''}</span></li>`;
-        }).join('') : `<li class="muted">${f.hasta.value ? 'Marca qué incluye la actividad.' : 'Elige la fecha de término.'}</li>`;
+        }).join('') + (diasRango() > 15 ? `<li class="muted">${icon('alert', 14)} La actividad puede durar hasta 15 días.</li>` : '') : `<li class="muted">${f.hasta.value ? 'Marca qué incluye la actividad.' : 'Elige la fecha de término.'}</li>`;
         f.querySelectorAll('[data-parte]').forEach((c) => c.addEventListener('change', () => { marcadas.set(c.dataset.parte, c.checked); total(); }));
         f.querySelector('[data-extras]').innerHTML = extras.map((x, i) => `<div class="form-row act-extra">
           <label class="field"><span>Otro cobro</span><input data-ex-nombre="${i}" maxlength="60" value="${esc(x.nombre || '')}" placeholder="Ej: Transporte"></label>
           <label class="field"><span>Precio</span><input data-ex-precio="${i}" inputmode="numeric" value="${fmt(x.precio)}" placeholder="0"></label>
           <label class="field"><span>Niños</span><input data-ex-nino="${i}" inputmode="numeric" value="${fmt(x.precioNino)}" placeholder="igual"></label>
           <button type="button" class="icon-btn sm danger" data-ex-quitar="${i}" aria-label="Quitar">${icon('trash', 14)}</button></div>`).join('');
-        f.querySelectorAll('[data-ex-precio], [data-ex-nino]').forEach((i) => formatoPesos(i));
+        f.querySelectorAll('[data-ex-precio]').forEach((i) => formatoPesos(i));
+        f.querySelectorAll('[data-ex-nino]').forEach((i) => formatoPesos(i, { cero: true }));
         f.querySelectorAll('[data-ex-nombre]').forEach((i) => i.addEventListener('input', () => { extras[+i.dataset.exNombre].nombre = i.value; }));
         f.querySelectorAll('[data-ex-precio]').forEach((i) => i.addEventListener('input', () => { extras[+i.dataset.exPrecio].precio = pesos(i.value); total(); }));
         f.querySelectorAll('[data-ex-nino]').forEach((i) => i.addEventListener('input', () => { const v = i.value.trim(); extras[+i.dataset.exNino].precioNino = v === '' ? null : pesos(v); }));
@@ -222,6 +232,7 @@ function editarActividad(ctx, a = null) {
       if (varios2) {
         if (!d.desde || !d.hasta) throw new Error('Elige el rango de fechas');
         if (d.hasta < d.desde) throw new Error('La fecha de término debe ser igual o posterior a la de inicio');
+        if (Math.round((new Date(d.hasta + 'T12:00:00') - new Date(d.desde + 'T12:00:00')) / 864e5) + 1 > 15) throw new Error('La actividad puede durar hasta 15 días');
         const partes = f._partes();
         if (!partes.length) throw new Error('Marca al menos una parte de la actividad');
         Object.assign(out, { fecha: d.desde, fechaFin: d.hasta, partes, cuota: 0 });
@@ -262,8 +273,8 @@ function renderActividad(root, ctx, aid) {
     <button class="btn btn-ghost danger-txt" data-eliminar>${icon('trash', 16)} Eliminar</button>`, true)}
   <p class="act-meta"><span class="am-item">${icon('clock', 15)} ${cap(fecha(a.fecha))}</span><span class="am-item">Cuota <b>${esc(textoCuota(a))}</b></span><span class="am-item">${a.estado === 'cerrada' ? '<span class="badge st-open">Cerrada</span>' : '<span class="badge st-ok">Abierta</span>'}</span>${a.descripcion ? `<span class="am-desc muted">${esc(a.descripcion)}</span>` : ''}</p>
   <section class="kpis kpis-4">
-    <article class="kpi"><span class="kpi-label">${icon('users', 15)} Personas que van</span><strong class="kpi-value">${personasTot.total}</strong><span class="kpi-sub">${personasTot.adultos} adulto${personasTot.adultos === 1 ? '' : 's'}${personasTot.ninos ? ` · ${personasTot.ninos} niño${personasTot.ninos === 1 ? '' : 's'}` : ''} · ${r.ins.length} inscrito${r.ins.length === 1 ? '' : 's'} con sus cargas</span></article>
-    <article class="kpi"><span class="kpi-label">${icon('checkCircle', 15)} Cuotas pagadas</span><strong class="kpi-value">${r.pagados} <small class="kpi-pct">de ${r.ins.length}</small></strong><span class="kpi-sub">recaudado ${money(r.cuotas)}${r.porCobrar ? ` · falta <b>${money(r.porCobrar)}</b>` : ''}</span></article>
+    <article class="kpi"><span class="kpi-label">${icon('users', 15)} Personas que van</span><strong class="kpi-value">${personasTot.total}</strong><span class="kpi-sub">${r.ins.length ? `${personasTot.adultos} adulto${personasTot.adultos === 1 ? '' : 's'}${personasTot.ninos ? ` · ${personasTot.ninos} niño${personasTot.ninos === 1 ? '' : 's'}` : ''} · ${r.ins.length} inscrito${r.ins.length === 1 ? '' : 's'}${personasTot.total > r.ins.length ? ` y ${personasTot.total - r.ins.length} carga${personasTot.total - r.ins.length === 1 ? '' : 's'}` : ''}` : 'aún no hay inscritos'}</span></article>
+    <article class="kpi"><span class="kpi-label">${icon('checkCircle', 15)} Cuotas pagadas</span><strong class="kpi-value">${r.pagados} <small class="kpi-pct">de ${r.conCuota}</small></strong><span class="kpi-sub">recaudado ${money(r.cuotas)}${r.porCobrar ? ` · falta <b>${money(r.porCobrar)}</b>` : ''}</span></article>
     <article class="kpi"><span class="kpi-label"><i class="dot" style="background:var(--rose)"></i> Gastos</span><strong class="kpi-value">${money(r.gastos)}</strong><span class="kpi-sub">${r.otrosIngresos ? `otros ingresos ${money(r.otrosIngresos)}` : 'asociados a la actividad'}</span></article>
     <article class="kpi kpi-dark"><span class="kpi-label">Resultado de la actividad</span><strong class="kpi-value">${money(r.resultado)}</strong><span class="kpi-sub">${r.resultado < 0 ? 'la diferencia sale de la caja de la iglesia' : 'entradas menos salidas'}</span></article>
   </section>
@@ -282,8 +293,9 @@ function renderActividad(root, ctx, aid) {
         const sub = adulto ? `a cargo de ${esc(nombreIns(adulto))}` : conCargas ? `con ${esc(conCargas)} a su cargo · cuota total ${money(total)}` : (m?.celular ? esc(m.celular) : '');
         const pago = adulto
           ? `<div class="ins-pago">${adulto.movId ? `<span class="badge st-ok">${icon('check', 13)} Pagado con ${esc(nombreIns(adulto).split(' ')[0])}</span>` : `<span class="badge st-open">Lo paga ${esc(nombreIns(adulto).split(' ')[0])}</span>`}</div>`
-          : x.movId ? `<div class="ins-pago"><span class="badge st-ok">${icon('check', 13)} Pagó ${money(x.pagoMonto)}</span><small class="muted">${fecha(x.fechaPago)}</small><button class="link-btn" data-anular="${x.id}">Anular</button></div>`
-          : `<div class="ins-pago"><span class="badge st-obs">Pendiente${total ? ` · ${money(total)}` : ''}</span><button class="btn btn-soft-green btn-sm" data-pagar="${x.id}">${icon('down', 15)} Registrar pago</button></div>`;
+          : x.movId ? `<div class="ins-pago"><span class="badge st-ok">${icon('check', 13)} Pagó ${money(x.pagoMonto)}</span>${total > (Number(x.pagoMonto) || 0) ? `<span class="badge st-obs" title="La actividad cambió después del pago: anula el pago y regístralo de nuevo por el total">Falta ${money(total - x.pagoMonto)}</span>` : total < (Number(x.pagoMonto) || 0) ? `<span class="badge st-open" title="La actividad cambió después del pago">Pagó ${money(x.pagoMonto - total)} de más</span>` : ''}<small class="muted">${fecha(x.fechaPago)}</small><button class="link-btn" data-anular="${x.id}">Anular</button></div>`
+          : !total ? `<div class="ins-pago"><span class="badge st-open">Sin cuota</span></div>`
+          : `<div class="ins-pago"><span class="badge st-obs">Pendiente · ${money(total)}</span><button class="btn btn-soft-green btn-sm" data-pagar="${x.id}">${icon('down', 15)} Registrar pago</button></div>`;
         return `<li class="${adulto ? 'ins-carga' : ''}">
           <div><b>${adulto ? '↳ ' : ''}${esc(nombreIns(x))}</b>${etiquetas}<button class="icon-btn sm" data-editar-ins="${x.id}" title="Niño, cargas y nombre" aria-label="Editar inscrito">${icon('edit', 14)}</button>${!x.movId && !(adulto && adulto.movId) ? `<button class="icon-btn sm danger" data-quitar-ins="${x.id}" title="Quitar de la actividad" aria-label="Quitar a ${esc(nombreIns(x))} de la actividad">${icon('trash', 14)}</button>` : ''}${sub ? `<br><small class="muted">${sub}</small>` : ''}</div>
           ${pago}
@@ -363,8 +375,10 @@ function renderActividad(root, ctx, aid) {
   // quitar a un confirmado (miembro o no) que aún no pagó
   root.querySelectorAll('[data-quitar-ins]').forEach((b) => b.addEventListener('click', async () => {
     const x = r.ins.find((y) => y.id === b.dataset.quitarIns);
-    const nCar = nCargas(x) + cargasDe(r.ins, x).length;
-    if (!(await confirmar(`¿Quitar a <b>${esc(nombreIns(x))}</b> de la actividad${nCar ? ` (junto con sus cargas)` : ''}?`, { boton: 'Quitar', danger: true }))) return;
+    const nSin = nCargas(x), conNombre = cargasDe(r.ins, x).length;
+    const extra = [nSin ? ` junto con ${nSin === 1 ? 'su carga' : `sus ${nSin} cargas`}` : '', ''].join('');
+    const aviso = conNombre ? `<br><small class="muted">${conNombre === 1 ? 'La persona inscrita a su cargo queda inscrita y pagará su propia cuota.' : `Las ${conNombre} personas inscritas a su cargo quedan inscritas y pagarán su propia cuota.`}</small>` : '';
+    if (!(await confirmar(`¿Quitar a <b>${esc(nombreIns(x))}</b> de la actividad${extra}?${aviso}`, { boton: 'Quitar', danger: true }))) return;
     await accion('deleteInscripcionGeneral', { id: x.id }, 'Quitado de la actividad');
   }));
   root.querySelectorAll('[data-editar-ins]').forEach((b) => b.addEventListener('click', () => editarInscrito(ctx, a, r, r.ins.find((y) => y.id === b.dataset.editarIns), nombreIns)));
@@ -413,7 +427,7 @@ function elegirConfirmados(ctx, a, r) {
         cajas.forEach((c) => { c.closest('li').querySelector('.pick-cargas').hidden = !c.checked; });
         const marcados = cajas.filter((c) => c.checked);
         const cargas = marcados.reduce((s, c) => s + (+f.querySelector(`[data-c-ad="${c.value}"]`).value || 0) + (+f.querySelector(`[data-c-ni="${c.value}"]`).value || 0), 0);
-        f.querySelector('[data-cuenta]').textContent = `${marcados.length} confirmados${cargas ? ` · ${cargas} carga${cargas === 1 ? '' : 's'} (${marcados.length + cargas} personas en total)` : ''}`;
+        f.querySelector('[data-cuenta]').textContent = `${marcados.length} confirmado${marcados.length === 1 ? '' : 's'}${cargas ? ` · ${cargas} carga${cargas === 1 ? '' : 's'} (${marcados.length + cargas} personas en total)` : ''}`;
       };
       f.querySelectorAll('[data-c-ad], [data-c-ni]').forEach((i) => i.addEventListener('input', contar));
       cajas.forEach((c) => c.addEventListener('change', contar)); contar();
@@ -428,7 +442,7 @@ function elegirConfirmados(ctx, a, r) {
       const ids = [...f.querySelectorAll('[name=i]')].filter((c) => c.checked).map((c) => c.value);
       const cargas = Object.fromEntries(ids.map((id) => [id, { adultos: +f.querySelector(`[data-c-ad="${id}"]`).value || 0, ninos: +f.querySelector(`[data-c-ni="${id}"]`).value || 0 }]));
       const res = await call('setConfirmados', { actividadId: a.id, miembroIds: ids, cargas });
-      toast(`${res.confirmados} confirmados`);
+      toast(`${res.confirmados} confirmado${res.confirmados === 1 ? '' : 's'}`);
       await ctx.refresh();
     }
   });
@@ -560,7 +574,7 @@ function resumenCocina(a, r) {
     <header class="card-head wrap"><div><h3>Resumen para la cocina</h3><p class="muted">Porciones de cada comida según quiénes van (inscritos y sus cargas). Se actualiza al cambiar la asistencia por partes.</p></div>
       <button class="btn btn-ghost btn-sm" data-copiar-cocina>${icon('file', 15)} Copiar resumen</button></header>
     <div class="cocina-grid">${grupos.map((g) => `<section class="cocina-grupo">
-      <h4>${esc(g.titulo)} <span class="muted">· ${g.total} porciones · ${money(g.valor)}</span></h4>
+      <h4>${esc(g.titulo)} <span class="muted">· ${g.total} porci${g.total === 1 ? 'ón' : 'ones'} · ${money(g.valor)}</span></h4>
       <ul>${g.lista.map((x) => `<li><span>${esc(x.pt.nombre)}</span><b>${x.total}</b><span class="valor-parte">${money(valorParte(x))}</span><small class="muted">${x.adultos} adulto${x.adultos === 1 ? '' : 's'}${x.ninos ? ` · ${x.ninos} niño${x.ninos === 1 ? '' : 's'}` : ''}</small></li>`).join('')}</ul>
     </section>`).join('')}</div>
   </article>`;
@@ -569,7 +583,7 @@ function textoCocina(a, r) {
   const grupos = datosCocina(a, r);
   const lineas = [`${a.nombre} · porciones para la cocina`];
   grupos.forEach((g) => {
-    lineas.push('', `${g.titulo} (${g.total} porciones · ${money(g.valor)}):`);
+    lineas.push('', `${g.titulo} (${g.total} porci${g.total === 1 ? 'ón' : 'ones'} · ${money(g.valor)}):`);
     g.lista.forEach((x) => lineas.push(`• ${x.pt.nombre}: ${x.total} (${x.adultos} adulto${x.adultos === 1 ? '' : 's'}${x.ninos ? `, ${x.ninos} niño${x.ninos === 1 ? '' : 's'}` : ''}) · ${money(valorParte(x))}`));
   });
   return lineas.join('\n');

@@ -6,9 +6,10 @@ const nf = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: C
 export const money = (n) => nf.format(Math.round(Number(n) || 0));
 // Convierte lo escrito por el usuario a pesos enteros: "1.500" → 1500, "1500,5" → 1500 (la coma es decimal en Chile)
 export const pesos = (v) => Number(String(v ?? '').split(',')[0].replace(/\D/g, '')) || 0;
-// Da formato de miles mientras se escribe
-export function formatoPesos(input) {
-  const f = () => { const n = pesos(input.value); input.value = n ? n.toLocaleString('es-CL') : ''; };
+// Da formato de miles mientras se escribe. Con { cero: true } conserva un 0 escrito (p. ej. "0 = gratis"),
+// para distinguirlo del campo vacío
+export function formatoPesos(input, { cero = false } = {}) {
+  const f = () => { const n = pesos(input.value); input.value = n ? n.toLocaleString('es-CL') : (cero && /\d/.test(input.value) ? '0' : ''); };
   input.addEventListener('input', f);
   f();
 }

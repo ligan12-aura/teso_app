@@ -44,8 +44,10 @@ export function render(root, ctx) {
   const recAnio = aportes.filter((a) => a.mes.startsWith(anio)).reduce((s, a) => s + a.monto, 0);
   const recTotal = aportes.reduce((s, a) => s + a.monto, 0);
   const cajaAnio = data.movGenerales.filter((m) => m.tipo === 'ingreso' && m.categoria === CAT_TEMPLO && m.mes.startsWith(anio));
-  const cajaTotalAnio = cajaAnio.reduce((s, m) => s + m.monto, 0);
   const sueltasAnio = cajaAnio.filter((m) => m.origen !== 'protemplo').reduce((s, m) => s + m.monto, 0);
+  // aportes que se sumaron a la caja antes de que pro templo fuera un fondo aparte (solo admin y tesorero pueden quitarlos)
+  const enCaja = data.movGenerales.filter((m) => m.origen === 'protemplo');
+  const puedeQuitarCaja = ['admin', 'tesorero'].includes(ctx.user?.rol);
   const cuotasPagadas = data.movGenerales.filter((m) => m.tipo === 'gasto' && m.categoria === CAT_CUOTA);
   const totalCuotas = cuotasPagadas.reduce((s, m) => s + m.monto, 0);
   const cobertura = pr.cuota ? Math.round((mensual / pr.cuota) * 100) : null;
@@ -131,11 +133,18 @@ export function render(root, ctx) {
       }).join('')}</tbody>
       <tfoot><tr><td class="dg-nombre"><b>Total</b></td>${mesesAnio.map((m) => { const v = aportes.filter((a) => a.mes === m).reduce((s, a) => s + a.monto, 0); return `<td class="num ${m === mes ? 'sel' : ''}"><b>${v ? moneyShort(v) : ''}</b></td>`; }).join('')}<td class="num"><b>${money(recAnio)}</b></td><td></td></tr></tfoot>
     </table></div>` : emptyState(comps.length ? 'Nadie coincide con los filtros' : 'Aún no hay hermanos comprometidos: agrégalos con «Nuevo comprometido»', 'users')}
-    ${cajaTotalAnio ? `<p class="muted small pt-nota">En la tesorería general entraron ${money(cajaTotalAnio)} en «${CAT_TEMPLO}» en ${anio} (ofrendas de los cultos y aportes de comprometidos sumados a la caja).</p>` : ''}
+    ${enCaja.length && puedeQuitarCaja ? `<div class="note warn pt-nota">${icon('alert', 16)}<span>Hay <b>${enCaja.length} aporte${enCaja.length === 1 ? '' : 's'}</b> de comprometidos por <b>${money(enCaja.reduce((s, m) => s + m.monto, 0))}</b> que se ${enCaja.length === 1 ? 'sumó' : 'sumaron'} a la caja de la tesorería general antes de que la ofrenda pro templo pasara a ser un fondo aparte. <button type="button" class="link-btn" data-quitar-caja>Quitarlos de la caja</button></span></div>` : ''}
+    ${sueltasAnio ? `<p class="muted small pt-nota">En la tesorería general hay ${money(sueltasAnio)} registrados como «${CAT_TEMPLO}» en ${anio} (ofrendas anotadas directamente en el libro, no son aportes de comprometidos).</p>` : ''}
   </article>`;
 
   // ---- eventos ----
   mostrarMesGrilla(root, `protemplo|${mes}`);
+  root.querySelector('[data-quitar-caja]')?.addEventListener('click', async () => {
+    const tot = enCaja.reduce((s, m) => s + m.monto, 0);
+    if (!(await confirmar(`Saldrán de la caja de la tesorería general <b>${enCaja.length} ingreso${enCaja.length === 1 ? '' : 's'}</b> por <b>${money(tot)}</b>. Los aportes siguen registrados aquí, en el fondo pro templo.`, { titulo: 'Quitar aportes de la caja', boton: 'Quitar de la caja', danger: true }))) return;
+    try { const r = await call('quitarAportesTemploDeCaja', {}); toast(`${r.quitados} ingreso${r.quitados === 1 ? '' : 's'} quitado${r.quitados === 1 ? '' : 's'} de la caja (${money(r.monto)})`); await ctx.refresh(); }
+    catch (e) { toast(e.message, 'err'); }
+  });
   bindMonthPicker(root, mes, ctx.setMes);
   root.querySelector('[data-prestamo]').addEventListener('click', () => editarPrestamo(ctx, pr));
   root.querySelector('[data-recordar]')?.addEventListener('click', () => abrirRecordatorios(ctx, comps, dado));

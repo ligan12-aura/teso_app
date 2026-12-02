@@ -157,7 +157,7 @@ export function hojaActividades(wb, data, anio) {
     const t = ws.getRow(r++);
     t.getCell(1).value = `${a.nombre} · ${a.fecha}${a.fechaFin ? ' al ' + a.fechaFin : ''}`;
     t.getCell(1).font = { name: FUENTE, size: 12, bold: true, color: { argb: C.navy } };
-    const cols = ['Inscrito', 'Niño', 'Cargas / a cargo de', ...(partes.length ? partes.map((pt) => `${pt.nombre} (${pt.precio})`) : ['Cuota']), 'Cuota con cargas', 'Pagado'];
+    const cols = ['Inscrito', 'Niño', 'Cargas / a cargo de', ...(partes.length ? partes.map((pt) => `${pt.nombre} ($${Number(pt.precio || 0).toLocaleString('es-CL')})`) : ['Cuota']), 'Cuota con cargas', 'Pagado'];
     encabezado(ws, r++, cols, { height: 34 });
     const orden = [...ins].sort((x, y) => (x.cargoDe ? nombre(insId[x.cargoDe] || {}) + '1' : nombre(x) + '0').localeCompare(y.cargoDe ? nombre(insId[y.cargoDe] || {}) + '1' : nombre(y) + '0', 'es'));
     orden.forEach((x, k) => {

@@ -1365,7 +1365,7 @@ var TesoCore = (function () {
         fechaFin = isDate(p.fechaFin) ? p.fechaFin : '';
         if (fechaFin && fechaFin < p.fecha) throw TesoError('La fecha de término debe ser igual o posterior a la de inicio');
         if (fechaFin && fechaFin > tope) throw TesoError('La fecha de término es demasiado lejana');
-        if (p.partes.length > 40) throw TesoError('Demasiadas partes (máximo 40)');
+        if (p.partes.length > 80) throw TesoError('Demasiadas partes (máximo 80): la actividad puede durar hasta 15 días');
         var vistos = {};
         var partes = p.partes.map(function (x, i) {
           var id = String(x.id || ('p' + i)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || ('p' + i);
@@ -1383,6 +1383,24 @@ var TesoCore = (function () {
         cuota = 0; ninosDistinta = ''; cuotaNinos = 0;
       }
       var now = env.now();
+      // quien ya pagó (y las cargas con nombre de quien ya pagó) no queda inscrito en las partes nuevas:
+      // su cuota pagada no cambia al agregar partes o alargar las fechas
+      if (actual && partesTxt) {
+        var antiguas = {};
+        partesDe(actual).forEach(function (x) { antiguas[x.id] = 1; });
+        var nuevas = JSON.parse(partesTxt).filter(function (x) { return !antiguas[x.id]; }).map(function (x) { return x.id; });
+        if (nuevas.length) {
+          var insAct = all('Inscripciones').filter(function (x) { return x.actividadId === actual.id; });
+          var pagoDe = {};
+          insAct.forEach(function (x) { pagoDe[x.id] = !!x.movId; });
+          insAct.forEach(function (x) {
+            if (!(x.movId || (x.cargoDe && pagoDe[x.cargoDe]))) return;
+            var sin = String(x.sinPartes || '').split(',').filter(Boolean);
+            nuevas.forEach(function (id) { if (sin.indexOf(id) < 0) sin.push(id); });
+            update('Inscripciones', x.id, { sinPartes: sin.join(','), actualizadoEn: now });
+          });
+        }
+      }
       var d = {
         ministerioId: m.id, nombre: nombre, fecha: p.fecha, cuota: cuota, descripcion: String(p.descripcion || '').trim().slice(0, 300),
         estado: p.estado === 'cerrada' ? 'cerrada' : 'abierta', ninosDistinta: ninosDistinta, cuotaNinos: cuotaNinos, fechaFin: fechaFin, partes: partesTxt, actualizadoEn: now
@@ -1533,7 +1551,8 @@ var TesoCore = (function () {
         if (!adulto.miembroId) throw TesoError('Solo un miembro de la iglesia puede tener personas a su cargo');
         if (actual && adulto.id === actual.id) throw TesoError('Una persona no puede quedar a su propio cargo');
         if (adulto.cargoDe) throw TesoError('Elige a un adulto que no esté a cargo de otra persona');
-        if (adulto.movId) throw TesoError('Ese adulto ya pagó su cuota: anula su pago antes de agregarle cargas');
+        if (adulto.movId && !(actual && actual.cargoDe === cargoDe)) throw TesoError('Ese adulto ya pagó su cuota: anula su pago antes de agregarle cargas');
+        if (adulto.movId && actual && nino !== String(actual.nino || '')) throw TesoError('La cuota ya está pagada: anula el pago antes de cambiar si es niño');
         if (actual && mismos.some(function (x) { return x.cargoDe === actual.id; })) throw TesoError('Esta persona tiene cargas a su nombre: no puede quedar a cargo de otro');
       }
       if (actual && actual.movId && (cargoDe || nino !== String(actual.nino || ''))) throw TesoError('Ya pagó su cuota: anula el pago antes de cambiar si es niño o quién lo tiene a cargo');
@@ -1561,6 +1580,7 @@ var TesoCore = (function () {
         if ((cAd || cNi) && cargoDe) throw TesoError('Quien está a cargo de otro no puede tener cargas');
         if (actual && actual.movId && (cAd !== (Number(actual.cargasAdultos) || 0) || cNi !== (Number(actual.cargasNinos) || 0))) throw TesoError('Ya pagó su cuota: anula el pago antes de cambiar sus cargas');
       }
+      if ((cAd || cNi) && cargoDe) throw TesoError('Quien está a cargo de otro no puede tener cargas');
       var d = { nino: nino, cargoDe: cargoDe, sinPartes: sinPartes, cargasAdultos: cAd, cargasNinos: cNi, actualizadoEn: now };
       if (!actual || !actual.miembroId) d.nombre = nombre;
       if (actual) return update('Inscripciones', actual.id, d);
