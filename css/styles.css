@@ -1274,3 +1274,15 @@ body.is-login .guia-btn { display: none; }
 
 .ins-list li.ins-carga { padding-left: 18px; background: var(--surface-2); }
 .ins-list .icon-btn.sm { vertical-align: middle; margin-left: 4px; }
+
+/* Actividades de varios días */
+.act-sub { margin: 14px 0 6px; font-size: 14px; }
+.act-tipos td, .act-tipos th { padding: 6px 8px; }
+.act-tipos .pres-input { width: 110px; }
+.act-partes { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 14px; }
+.act-partes li { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 13.5px; border-bottom: 1px solid var(--line-2); padding: 4px 0; }
+.act-extra { align-items: end; }
+.act-total { margin: 10px 0 0; font-size: 14px; }
+.act-grid-partes th, .act-grid-partes td { white-space: nowrap; }
+.act-grid-partes tr.ins-carga td:first-child { padding-left: 18px; }
+.act-grid-partes input[type=checkbox] { width: 18px; height: 18px; }

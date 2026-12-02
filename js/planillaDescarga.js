@@ -2,7 +2,7 @@
 import { toast, modal } from './ui.js';
 import { saldoGeneralHasta, presupuestoGeneralMensual } from './calc.js';
 import { construirPlanilla } from './planilla.js';
-import { hojasDiezmos, hojaProTemplo, hojaMiembros } from './planillaExtra.js';
+import { hojasDiezmos, hojaProTemplo, hojaMiembros, hojaActividades } from './planillaExtra.js';
 
 const EXCELJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
 const pad = (n) => String(n).padStart(2, '0');
@@ -53,6 +53,7 @@ const SECCIONES = [
   ['tesoreria', 'Tesorería general', 'Resumen, flujo de caja, movimientos y presupuesto por tipo'],
   ['diezmos', 'Diezmos', 'Control por hermano y mes, y el detalle de cada diezmo'],
   ['protemplo', 'Ofrenda pro templo', 'Comprometidos, aportes por mes y atrasos'],
+  ['actividades', 'Actividades de la iglesia', 'Inscritos, cargas, partes a las que asiste cada uno y pagos'],
   ['miembros', 'Miembros', 'Ficha de todos los miembros (datos personales)']
 ];
 const CLAVE_SEL = 'teso_planilla_secciones';
@@ -63,7 +64,7 @@ function elegirContenido(data) {
   const anios = [...new Set([actual, ...conAnio.map((f) => Number(String(f).slice(0, 4)))])].filter((y) => y > 2000).sort((a, b) => b - a);
   let previas = ['tesoreria'];
   try { const v = JSON.parse(localStorage.getItem(CLAVE_SEL) || 'null'); if (Array.isArray(v) && v.length) previas = v; } catch { /* sin almacenamiento */ }
-  const disponible = (k) => k === 'tesoreria' || (k === 'diezmos' ? !!(data.diezmos || []).length || !!data.miembros?.length : k === 'protemplo' ? !!(data.compromisosTemplo || []).length : !!data.miembros?.length);
+  const disponible = (k) => k === 'tesoreria' || (k === 'diezmos' ? !!(data.diezmos || []).length || !!data.miembros?.length : k === 'protemplo' ? !!(data.compromisosTemplo || []).length : k === 'actividades' ? (data.actividades || []).some((a) => !a.ministerioId) : !!data.miembros?.length);
   return modal({
     title: 'Descargar planilla',
     body: `<p class="muted">Elige qué incluir. Cada parte queda en sus propias hojas del mismo archivo Excel.</p>
@@ -111,8 +112,9 @@ export async function descargarPlanillaGeneral(data) {
   }
   if (secciones.includes('diezmos')) hojasDiezmos(wb, data, anio);
   if (secciones.includes('protemplo')) hojaProTemplo(wb, data, anio);
+  if (secciones.includes('actividades')) hojaActividades(wb, data, anio);
   if (secciones.includes('miembros')) hojaMiembros(wb, data);
-  const nombres = { tesoreria: 'Tesorería', diezmos: 'Diezmos', protemplo: 'Pro templo', miembros: 'Miembros' };
+  const nombres = { tesoreria: 'Tesorería', diezmos: 'Diezmos', protemplo: 'Pro templo', actividades: 'Actividades', miembros: 'Miembros' };
   const titulo = secciones.length === SECCIONES.length ? 'completa' : secciones.map((k) => nombres[k]).join(', ');
   await guardar(wb, `Planilla ${titulo} ${anio}.xlsx`.replace(/[\\/:*?"<>|]/g, ''));
 }

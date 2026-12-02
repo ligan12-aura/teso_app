@@ -3,6 +3,7 @@
 import { C, PESOS, PESOS_OSCURO, FUENTE, fill, abajo, banda, encabezado, MESES_C } from './planilla.js';
 import { esEspecial, diezmanJuntos, montoPara, resumenDiezmos, CATEG_DIEZMO } from './views/diezmos.js';
 import { edad, estadoCivilTexto, aniosInactivo } from './views/miembros.js';
+import { partesDe, asiste, cuotaPersona, cuotaTotal } from './views/actividadesGeneral.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const fechaXL = (s) => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
@@ -137,4 +138,50 @@ export function hojaMiembros(wb, data) {
     [6, 11, 12, 15].forEach((i) => { row.getCell(i).numFmt = 'dd-mm-yyyy'; });
   });
   ws.autoFilter = { from: 'A4', to: `${String.fromCharCode(64 + cols.length)}4` };
+}
+
+// ---------------- Actividades de la tesorería general ----------------
+export function hojaActividades(wb, data, anio) {
+  const acts = (data.actividades || []).filter((a) => !a.ministerioId && String(a.fecha).startsWith(String(anio))).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const porId = Object.fromEntries(data.miembros.map((m) => [m.id, m]));
+  const ws = wb.addWorksheet('Actividades', { properties: { tabColor: { argb: C.gold } }, views: [{ showGridLines: false }] });
+  ws.columns = [{ width: 36 }, { width: 8 }, { width: 28 }, ...Array.from({ length: 20 }, () => ({ width: 12 }))];
+  banda(ws, 'A1:J1', `Actividades de la iglesia · ${anio}`, { size: 16, height: 30 });
+  let r = 3;
+  if (!acts.length) { ws.getCell('A3').value = 'No hay actividades en este año.'; return; }
+  acts.forEach((a) => {
+    const ins = (data.inscripciones || []).filter((x) => x.actividadId === a.id);
+    const partes = partesDe(a);
+    const nombre = (x) => (x.miembroId ? porId[x.miembroId]?.nombre : x.nombre) || '—';
+    const insId = Object.fromEntries(ins.map((x) => [x.id, x]));
+    const t = ws.getRow(r++);
+    t.getCell(1).value = `${a.nombre} · ${a.fecha}${a.fechaFin ? ' al ' + a.fechaFin : ''}`;
+    t.getCell(1).font = { name: FUENTE, size: 12, bold: true, color: { argb: C.navy } };
+    const cols = ['Inscrito', 'Niño', 'A cargo de', ...(partes.length ? partes.map((pt) => `${pt.nombre} (${pt.precio})`) : ['Cuota']), 'Cuota con cargas', 'Pagado'];
+    encabezado(ws, r++, cols, { height: 34 });
+    const orden = [...ins].sort((x, y) => (x.cargoDe ? nombre(insId[x.cargoDe] || {}) + '1' : nombre(x) + '0').localeCompare(y.cargoDe ? nombre(insId[y.cargoDe] || {}) + '1' : nombre(y) + '0', 'es'));
+    orden.forEach((x, k) => {
+      const row = ws.getRow(r++);
+      const adulto = x.cargoDe && insId[x.cargoDe];
+      const vals = [(adulto ? '   ↳ ' : '') + nombre(x), x.nino === 'si' ? 'Sí' : '', adulto ? nombre(adulto) : '',
+        ...(partes.length ? partes.map((pt) => (asiste(x, pt) ? '✓' : '')) : [cuotaPersona(a, x)]),
+        adulto ? '' : cuotaTotal(a, ins, x),
+        x.movId ? x.pagoMonto : adulto ? (adulto.movId ? 'pagado con ' : 'lo paga ') + nombre(adulto).split(' ')[0] : 'Pendiente'];
+      row.values = vals;
+      for (let i = 1; i <= vals.length; i++) {
+        const c = row.getCell(i);
+        c.font = { name: FUENTE, size: 10, color: { argb: C.ink } };
+        c.border = abajo();
+        if (k % 2) c.fill = fill(C.zebra);
+        if (typeof c.value === 'number') c.numFmt = PESOS;
+        if (i > 3 && i <= 3 + partes.length) c.alignment = { horizontal: 'center' };
+      }
+    });
+    if (partes.length) {
+      const row = ws.getRow(r++);
+      row.values = ['Van', '', '', ...partes.map((pt) => ins.filter((x) => asiste(x, pt)).length), '', ''];
+      for (let i = 1; i <= 5 + partes.length; i++) { const c = row.getCell(i); c.font = { name: FUENTE, size: 10, bold: true, color: { argb: C.navy } }; c.fill = fill(C.goldSoft); c.alignment = { horizontal: i > 3 ? 'center' : 'left' }; }
+    }
+    r++;
+  });
 }

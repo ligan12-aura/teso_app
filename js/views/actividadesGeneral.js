@@ -9,10 +9,22 @@ import { activoHoy } from './miembros.js';
 export const actividadesGenerales = (data) => (data.actividades || []).filter((a) => !a.ministerioId);
 
 // cuota de una persona (niño: la de niños si la actividad la tiene) y la de un adulto con sus cargas
-export const cuotaPersona = (a, x) => (x.nino === 'si' && a.ninosDistinta === 'si' ? (a.cuotaNinos || 0) : (a.cuota || 0));
+// actividad de varios días: partes (noches, comidas u otros cobros) y a cuáles asiste cada inscrito
+export const partesDe = (a) => { try { const l = JSON.parse(a.partes || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } };
+export const asiste = (x, parte) => !String(x.sinPartes || '').split(',').includes(parte.id);
+const precioParte = (x, parte) => (x.nino === 'si' && parte.precioNino !== null && parte.precioNino !== undefined ? parte.precioNino : parte.precio);
+export const cuotaPersona = (a, x) => {
+  const partes = partesDe(a);
+  if (partes.length) return partes.filter((pt) => asiste(x, pt)).reduce((s, pt) => s + precioParte(x, pt), 0);
+  return x.nino === 'si' && a.ninosDistinta === 'si' ? (a.cuotaNinos || 0) : (a.cuota || 0);
+};
 export const cargasDe = (ins, x) => ins.filter((h) => h.cargoDe === x.id);
 export const cuotaTotal = (a, ins, x) => cuotaPersona(a, x) + cargasDe(ins, x).reduce((s, h) => s + cuotaPersona(a, h), 0);
-export const textoCuota = (a) => (a.cuota ? `${money(a.cuota)} por persona` : 'sin cuota') + (a.ninosDistinta === 'si' ? ` · niños ${a.cuotaNinos ? money(a.cuotaNinos) : 'gratis'}` : '');
+export const textoCuota = (a) => {
+  const partes = partesDe(a);
+  if (partes.length) return `por partes (${partes.length}) · completo ${money(partes.reduce((s, pt) => s + pt.precio, 0))}`;
+  return (a.cuota ? `${money(a.cuota)} por persona` : 'sin cuota') + (a.ninosDistinta === 'si' ? ` · niños ${a.cuotaNinos ? money(a.cuotaNinos) : 'gratis'}` : '');
+};
 
 export function resumenActividadGeneral(data, a) {
   const ins = (data.inscripciones || []).filter((x) => x.actividadId === a.id);
@@ -76,32 +88,141 @@ function renderLista(root, ctx) {
   root.querySelector('[data-nueva]').addEventListener('click', () => editarActividad(ctx));
 }
 
+// ---------------- Crear / editar actividad ----------------
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const TIPOS_PARTE = [['noche', 'Alojamiento (por noche)', 'Noche'], ['desayuno', 'Desayuno', 'Desayuno'], ['almuerzo', 'Almuerzo', 'Almuerzo'], ['cena', 'Cena', 'Cena']];
+const diaTxt = (f) => { const d = new Date(f + 'T12:00:00'); return `${DIAS[d.getDay()]} ${d.getDate()}`; };
+const sumarDia = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+// todas las partes posibles del rango (y cuáles van marcadas al principio): el primer día solo cena y noche,
+// el último solo desayuno y almuerzo; los días del medio, todo
+function partesPosibles(desde, hasta, tipos) {
+  const out = [];
+  if (!desde || !hasta || hasta < desde) return out;
+  const dias = [];
+  for (let f = desde; f <= hasta && dias.length < 15; f = sumarDia(f, 1)) dias.push(f);
+  dias.forEach((f, i) => {
+    const primero = i === 0, ultimo = i === dias.length - 1, unDia = dias.length === 1;
+    const pon = (tipo, defecto) => { if (tipos.includes(tipo)) { const t = TIPOS_PARTE.find(([k]) => k === tipo); out.push({ id: `${tipo}-${f}`, tipo, fecha: f, nombre: `${t[2]} ${diaTxt(f)}`, defecto }); } };
+    pon('desayuno', unDia || !primero);
+    pon('almuerzo', unDia || !primero);
+    pon('cena', unDia || !ultimo);
+    if (!ultimo) pon('noche', true);
+  });
+  return out;
+}
+
 function editarActividad(ctx, a = null) {
+  const partesAct = a ? partesDe(a) : [];
+  const varios = partesAct.length > 0;
+  // precios por tipo (de la actividad que se edita) y otros cobros
+  const precioTipo = {}, ninoTipo = {};
+  partesAct.forEach((pt) => { if (pt.tipo && pt.tipo !== 'otro' && precioTipo[pt.tipo] === undefined) { precioTipo[pt.tipo] = pt.precio; ninoTipo[pt.tipo] = pt.precioNino; } });
+  let extras = partesAct.filter((pt) => !pt.tipo || pt.tipo === 'otro').map((pt) => ({ ...pt }));
+  const elegidasIni = new Set(partesAct.map((pt) => pt.id));
+  const fmt = (v) => (v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('es-CL'));
   return modal({
     title: a ? 'Editar actividad' : 'Nueva actividad de la iglesia',
+    wide: true,
     body: `
-      <label class="field"><span>Nombre</span><input name="nombre" maxlength="80" required placeholder="Ej: Aniversario de la iglesia" value="${esc(a?.nombre || '')}"></label>
-      <div class="form-row">
-        <label class="field"><span>Fecha de la actividad</span><input type="date" name="fecha" required value="${esc(a?.fecha || ctx.data.hoy)}"></label>
-        <label class="field"><span>Cuota por persona ($)</span><input name="cuota" inputmode="numeric" placeholder="0 = sin cuota" value="${a?.cuota ? a.cuota.toLocaleString('es-CL') : ''}"></label>
+      <label class="field"><span>Nombre</span><input name="nombre" maxlength="80" required placeholder="Ej: Paseo de la iglesia, retiro, aniversario…" value="${esc(a?.nombre || '')}"></label>
+      <div class="seg" role="radiogroup">
+        <label><input type="radio" name="modo" value="uno" ${varios ? '' : 'checked'}><span>${icon('calendar', 15)} Un día · cuota única</span></label>
+        <label><input type="radio" name="modo" value="varios" ${varios ? 'checked' : ''}><span>${icon('calendar', 15)} Varios días · cobro por partes</span></label>
       </div>
-      <label class="check"><input type="checkbox" name="ninosDistinta" ${a?.ninosDistinta === 'si' ? 'checked' : ''}> Los niños tienen otra cuota</label>
-      <label class="field" data-cuota-ninos ${a?.ninosDistinta === 'si' ? '' : 'hidden'}><span>Cuota por niño ($)</span><input name="cuotaNinos" inputmode="numeric" placeholder="0 = gratis" value="${a?.cuotaNinos ? a.cuotaNinos.toLocaleString('es-CL') : ''}"><small class="hint">Sin esta opción, los niños pagan la misma cuota que un adulto.</small></label>
+      <div data-modo-uno ${varios ? 'hidden' : ''}>
+        <div class="form-row">
+          <label class="field"><span>Fecha de la actividad</span><input type="date" name="fecha" value="${esc(a?.fecha || ctx.data.hoy)}"></label>
+          <label class="field"><span>Cuota por persona ($)</span><input name="cuota" inputmode="numeric" placeholder="0 = sin cuota" value="${a?.cuota ? a.cuota.toLocaleString('es-CL') : ''}"></label>
+        </div>
+        <label class="check"><input type="checkbox" name="ninosDistinta" ${a?.ninosDistinta === 'si' ? 'checked' : ''}> Los niños tienen otra cuota</label>
+        <label class="field" data-cuota-ninos ${a?.ninosDistinta === 'si' ? '' : 'hidden'}><span>Cuota por niño ($)</span><input name="cuotaNinos" inputmode="numeric" placeholder="0 = gratis" value="${a?.cuotaNinos ? a.cuotaNinos.toLocaleString('es-CL') : ''}"><small class="hint">Sin esta opción, los niños pagan la misma cuota que un adulto.</small></label>
+      </div>
+      <div data-modo-varios ${varios ? '' : 'hidden'}>
+        <div class="form-row">
+          <label class="field"><span>Desde</span><input type="date" name="desde" value="${esc(a?.fecha || ctx.data.hoy)}"></label>
+          <label class="field"><span>Hasta</span><input type="date" name="hasta" value="${esc(a?.fechaFin || '')}"></label>
+        </div>
+        <h4 class="act-sub">¿Qué incluye y cuánto cuesta?</h4>
+        <table class="table act-tipos"><thead><tr><th></th><th class="num">Precio</th><th class="num">Niños</th></tr></thead><tbody>
+          ${TIPOS_PARTE.map(([k, l]) => `<tr><td><label class="check"><input type="checkbox" data-tipo="${k}" ${precioTipo[k] !== undefined ? 'checked' : ''}> ${l}</label></td>
+            <td class="num"><input class="pres-input" data-precio="${k}" inputmode="numeric" placeholder="0" value="${fmt(precioTipo[k])}"></td>
+            <td class="num"><input class="pres-input" data-nino="${k}" inputmode="numeric" placeholder="igual" value="${fmt(ninoTipo[k])}"></td></tr>`).join('')}
+        </tbody></table>
+        <p class="muted small">En "Niños" deja vacío si pagan lo mismo; 0 = gratis.</p>
+        <h4 class="act-sub">Partes de la actividad</h4>
+        <p class="muted small">Marca las que corresponden (por ejemplo, si el primer día se llega en la tarde, sin almuerzo). Cada inscrito queda con todas las marcadas y después le quitas las que no use.</p>
+        <ul class="act-partes" data-partes></ul>
+        <div data-extras></div>
+        <button type="button" class="link-btn" data-extra>${icon('plus', 14)} Agregar otro cobro (transporte, polera…)</button>
+        <p class="act-total" data-total></p>
+      </div>
       <label class="field"><span>Descripción (opcional)</span><input name="descripcion" maxlength="300" value="${esc(a?.descripcion || '')}"></label>
       ${a ? `<label class="field"><span>Estado</span><select name="estado"><option value="abierta" ${a.estado !== 'cerrada' ? 'selected' : ''}>Abierta</option><option value="cerrada" ${a.estado === 'cerrada' ? 'selected' : ''}>Cerrada (terminada)</option></select></label>` : ''}`,
     submitLabel: a ? 'Guardar' : 'Crear actividad',
     onOpen(f) {
       formatoPesos(f.cuota); formatoPesos(f.cuotaNinos);
+      f.querySelectorAll('[data-precio], [data-nino]').forEach((i) => formatoPesos(i));
       f.ninosDistinta.addEventListener('change', () => { f.querySelector('[data-cuota-ninos]').hidden = !f.ninosDistinta.checked; });
+      const modo = () => f.querySelector('[name=modo]:checked').value;
+      f.querySelectorAll('[name=modo]').forEach((r) => r.addEventListener('change', () => {
+        f.querySelector('[data-modo-uno]').hidden = modo() !== 'uno';
+        f.querySelector('[data-modo-varios]').hidden = modo() !== 'varios';
+      }));
+      // parte marcada o no: lo que eligió el usuario manda; si no tocó, la regla del primer/último día
+      const marcadas = new Map();
+      const tipos = () => [...f.querySelectorAll('[data-tipo]:checked')].map((c) => c.dataset.tipo);
+      const precio = (k) => pesos(f.querySelector(`[data-precio="${k}"]`).value);
+      const nino = (k) => { const v = f.querySelector(`[data-nino="${k}"]`).value.trim(); return v === '' ? null : pesos(v); };
+      const posibles = () => partesPosibles(f.desde.value, f.hasta.value, tipos());
+      const pintar = () => {
+        const lista = posibles();
+        f.querySelector('[data-partes]').innerHTML = lista.length ? lista.map((pt) => {
+          const on = marcadas.has(pt.id) ? marcadas.get(pt.id) : (varios ? elegidasIni.has(pt.id) || (!partesAct.some((x) => x.tipo === pt.tipo) && pt.defecto) : pt.defecto);
+          return `<li><label class="check"><input type="checkbox" data-parte="${pt.id}" ${on ? 'checked' : ''}> ${esc(pt.nombre)}</label><span class="muted">${money(precio(pt.tipo))}${nino(pt.tipo) !== null ? ` · niños ${nino(pt.tipo) ? money(nino(pt.tipo)) : 'gratis'}` : ''}</span></li>`;
+        }).join('') : `<li class="muted">${f.hasta.value ? 'Marca qué incluye la actividad.' : 'Elige la fecha de término.'}</li>`;
+        f.querySelectorAll('[data-parte]').forEach((c) => c.addEventListener('change', () => { marcadas.set(c.dataset.parte, c.checked); total(); }));
+        f.querySelector('[data-extras]').innerHTML = extras.map((x, i) => `<div class="form-row act-extra">
+          <label class="field"><span>Otro cobro</span><input data-ex-nombre="${i}" maxlength="60" value="${esc(x.nombre || '')}" placeholder="Ej: Transporte"></label>
+          <label class="field"><span>Precio</span><input data-ex-precio="${i}" inputmode="numeric" value="${fmt(x.precio)}" placeholder="0"></label>
+          <label class="field"><span>Niños</span><input data-ex-nino="${i}" inputmode="numeric" value="${fmt(x.precioNino)}" placeholder="igual"></label>
+          <button type="button" class="icon-btn sm danger" data-ex-quitar="${i}" aria-label="Quitar">${icon('trash', 14)}</button></div>`).join('');
+        f.querySelectorAll('[data-ex-precio], [data-ex-nino]').forEach((i) => formatoPesos(i));
+        f.querySelectorAll('[data-ex-nombre]').forEach((i) => i.addEventListener('input', () => { extras[+i.dataset.exNombre].nombre = i.value; }));
+        f.querySelectorAll('[data-ex-precio]').forEach((i) => i.addEventListener('input', () => { extras[+i.dataset.exPrecio].precio = pesos(i.value); total(); }));
+        f.querySelectorAll('[data-ex-nino]').forEach((i) => i.addEventListener('input', () => { const v = i.value.trim(); extras[+i.dataset.exNino].precioNino = v === '' ? null : pesos(v); }));
+        f.querySelectorAll('[data-ex-quitar]').forEach((b) => b.addEventListener('click', () => { extras.splice(+b.dataset.exQuitar, 1); pintar(); }));
+        total();
+      };
+      const elegidas = () => posibles().filter((pt) => f.querySelector(`[data-parte="${pt.id}"]`)?.checked)
+        .map((pt) => ({ id: pt.id, tipo: pt.tipo, fecha: pt.fecha, nombre: pt.nombre, precio: precio(pt.tipo), precioNino: nino(pt.tipo) }));
+      const total = () => {
+        const t = elegidas().reduce((s, pt) => s + pt.precio, 0) + extras.reduce((s, x) => s + (x.precio || 0), 0);
+        const n = elegidas().length + extras.length;
+        f.querySelector('[data-total]').innerHTML = n ? `Actividad completa por persona: <b>${money(t)}</b> (${n} parte${n === 1 ? '' : 's'})` : '';
+      };
+      f._partes = () => [...elegidas(), ...extras.filter((x) => String(x.nombre || '').trim()).map((x, i) => ({ id: x.id || `otro-${Date.now().toString(36)}-${i}`, tipo: 'otro', nombre: x.nombre, precio: x.precio || 0, precioNino: x.precioNino ?? null }))];
+      f.querySelector('[data-extra]').addEventListener('click', () => { extras.push({ nombre: '', precio: 0, precioNino: null }); pintar(); });
+      [f.desde, f.hasta].forEach((i) => i.addEventListener('change', pintar));
+      f.querySelectorAll('[data-tipo]').forEach((c) => c.addEventListener('change', pintar));
+      f.querySelectorAll('[data-precio], [data-nino]').forEach((i) => i.addEventListener('input', pintar));
+      pintar();
     },
     async onSubmit(f) {
       const d = formData(f);
-      d.cuota = pesos(d.cuota);
-      d.ninosDistinta = f.ninosDistinta.checked;
-      d.cuotaNinos = pesos(d.cuotaNinos);
-      d.general = true;
-      if (a) d.id = a.id;
-      const r = await call('saveActividad', d);
+      const varios2 = f.querySelector('[name=modo]:checked').value === 'varios';
+      const out = { nombre: d.nombre, descripcion: d.descripcion, estado: d.estado, general: true };
+      if (a) out.id = a.id;
+      if (varios2) {
+        if (!d.desde || !d.hasta) throw new Error('Elige el rango de fechas');
+        if (d.hasta < d.desde) throw new Error('La fecha de término debe ser igual o posterior a la de inicio');
+        const partes = f._partes();
+        if (!partes.length) throw new Error('Marca al menos una parte de la actividad');
+        Object.assign(out, { fecha: d.desde, fechaFin: d.hasta, partes, cuota: 0 });
+      } else {
+        if (!d.fecha) throw new Error('Elige la fecha');
+        Object.assign(out, { fecha: d.fecha, cuota: pesos(d.cuota), ninosDistinta: f.ninosDistinta.checked, cuotaNinos: pesos(d.cuotaNinos), partes: [] });
+      }
+      const r = await call('saveActividad', out);
       toast(a ? 'Actividad actualizada' : 'Actividad creada');
       // primero se recargan los datos y después se abre la actividad nueva (así ya existe al mostrarla)
       await ctx.refresh();
@@ -177,7 +298,8 @@ function renderActividad(root, ctx, aid) {
         <div class="${r.resultado < 0 ? 'neg' : ''}"><span>Resultado</span><b>${money(r.resultado)}</b></div>
       </div>
     </article>
-  </section>`;
+  </section>
+  ${tablaPartes(a, r, ins, nombreIns)}`;
 
   const accion = async (act, payload, ok) => {
     try { await call(act, payload); toast(ok); await ctx.refresh(); } catch (e) { toast(e.message, 'err'); }
@@ -190,6 +312,17 @@ function renderActividad(root, ctx, aid) {
   });
   root.querySelector('[data-confirmar]').addEventListener('click', () => elegirConfirmados(ctx, a, r));
   root.querySelector('[data-nomiembro]').addEventListener('click', () => editarInscrito(ctx, a, r, null, nombreIns));
+  // asistencia por partes: marcar o quitar una parte a un inscrito
+  root.querySelectorAll('[data-asiste]').forEach((c) => c.addEventListener('change', async () => {
+    const x = r.ins.find((y) => y.id === c.dataset.asiste);
+    const sin = new Set(String(x.sinPartes || '').split(',').filter(Boolean));
+    if (c.checked) sin.delete(c.dataset.parte); else sin.add(c.dataset.parte);
+    c.disabled = true;
+    try {
+      await call('saveInscripcionGeneral', { actividadId: a.id, id: x.id, nombre: x.miembroId ? '' : x.nombre, nino: x.nino === 'si', cargoDe: x.cargoDe || '', sinPartes: [...sin] });
+      await ctx.refresh();
+    } catch (e) { toast(e.message, 'err'); c.checked = !c.checked; c.disabled = false; }
+  }));
   root.querySelectorAll('[data-editar-ins]').forEach((b) => b.addEventListener('click', () => editarInscrito(ctx, a, r, r.ins.find((y) => y.id === b.dataset.editarIns), nombreIns)));
   root.querySelectorAll('[data-pagar]').forEach((b) => b.addEventListener('click', () => {
     const x = r.ins.find((y) => y.id === b.dataset.pagar);
@@ -300,4 +433,25 @@ function editarInscrito(ctx, a, r, x, nombreIns) {
       await ctx.refresh();
     }
   });
+}
+
+// Tabla de asistencia de una actividad de varios días: una fila por inscrito y una columna por parte,
+// con el total de cada uno y, abajo, cuántos van a cada parte (para saber comidas y camas)
+function tablaPartes(a, r, ins, nombreIns) {
+  const partes = partesDe(a);
+  if (!partes.length) return '';
+  const porId = Object.fromEntries(r.ins.map((x) => [x.id, x]));
+  const bloqueado = (x) => !!(x.movId || (x.cargoDe && porId[x.cargoDe]?.movId));
+  const corto = (pt) => pt.nombre.replace(/^(Desayuno|Almuerzo|Cena|Noche) /, (m, t) => ({ Desayuno: 'Des.', Almuerzo: 'Alm.', Cena: 'Cena', Noche: 'Noche' }[t] + ' '));
+  return `<article class="card">
+    <header class="card-head"><div><h3>Asistencia por partes</h3><p class="muted">Marca a qué partes va cada persona: su cuota se calcula sola. No se puede cambiar a quien ya pagó (anula el pago primero).</p></div></header>
+    ${ins.length ? `<div class="table-wrap"><table class="table act-grid-partes">
+      <thead><tr><th>Inscrito</th>${partes.map((pt) => `<th class="num" title="${esc(pt.nombre)} · ${money(pt.precio)}">${esc(corto(pt))}<br><small class="muted">${money(pt.precio)}</small></th>`).join('')}<th class="num">Cuota</th></tr></thead>
+      <tbody>${ins.map((x) => `<tr class="${x.cargoDe ? 'ins-carga' : ''}">
+        <td>${x.cargoDe ? '↳ ' : ''}${esc(nombreIns(x))}${x.nino === 'si' ? ' <span class="tag tag-ambar">Niño</span>' : ''}</td>
+        ${partes.map((pt) => `<td class="num"><input type="checkbox" data-asiste="${x.id}" data-parte="${esc(pt.id)}" ${asiste(x, pt) ? 'checked' : ''} ${bloqueado(x) ? 'disabled' : ''} aria-label="${esc(nombreIns(x))}: ${esc(pt.nombre)}"></td>`).join('')}
+        <td class="num strong">${money(cuotaPersona(a, x))}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td><b>Van</b></td>${partes.map((pt) => { const van = r.ins.filter((x) => asiste(x, pt)); const ni = van.filter((x) => x.nino === 'si').length; return `<td class="num"><b>${van.length}</b>${ni ? `<br><small class="muted">${ni} niño${ni === 1 ? '' : 's'}</small>` : ''}</td>`; }).join('')}<td class="num"><b>${money(r.ins.reduce((s2, x) => s2 + cuotaPersona(a, x), 0))}</b></td></tr></tfoot>
+    </table></div>` : emptyState('Agrega a los inscritos para marcar a qué partes van.', 'users')}
+  </article>`;
 }

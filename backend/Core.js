@@ -30,8 +30,8 @@ var TesoCore = (function () {
     Integrantes: ['id', 'ministerioId', 'nombre', 'celular', 'email', 'fechaNacimiento', 'miembroId', 'notas', 'activo', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'miembroId2', 'nombre2'],
     // Actividades con cuota de un ministerio (o de la tesorería general si ministerioId está vacío) y sus inscritos.
     // En las de la tesorería general los inscritos son miembros (miembroId); en las de un ministerio, integrantes.
-    Actividades: ['id', 'ministerioId', 'nombre', 'fecha', 'cuota', 'descripcion', 'estado', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'cuotaNinos', 'ninosDistinta'],
-    Inscripciones: ['id', 'actividadId', 'integranteId', 'pagoMonto', 'fechaPago', 'movId', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'miembroId', 'nombre', 'nino', 'cargoDe'],
+    Actividades: ['id', 'ministerioId', 'nombre', 'fecha', 'cuota', 'descripcion', 'estado', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'cuotaNinos', 'ninosDistinta', 'fechaFin', 'partes'],
+    Inscripciones: ['id', 'actividadId', 'integranteId', 'pagoMonto', 'fechaPago', 'movId', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'miembroId', 'nombre', 'nino', 'cargoDe', 'sinPartes'],
     // Asistencia: una fila por reunión (culto, escuela dominical u otra actividad) con los presentes
     // en una sola celda: "m:<miembro>,i:<integrante>,v:<visita>"
     Asistencias: ['id', 'fecha', 'actividad', 'notas', 'presentes', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
@@ -1358,10 +1358,34 @@ var TesoCore = (function () {
       var ninosDistinta = general && (toBool(p.ninosDistinta) || p.ninosDistinta === 'si') ? 'si' : '';
       var cuotaNinos = ninosDistinta ? Math.round(Number(p.cuotaNinos) || 0) : 0;
       if (cuotaNinos < 0 || cuotaNinos > MAX_MONTO) throw TesoError('Cuota de niños inválida');
+      // actividad de varios días (paseo, retiro…): fecha de término y cobro por partes (noches, comidas u otras),
+      // cada parte con su precio y, si se quiere, otro precio para niños. Cada inscrito marca a cuáles asiste.
+      var fechaFin = '', partesTxt = '';
+      if (general && Array.isArray(p.partes) && p.partes.length) {
+        fechaFin = isDate(p.fechaFin) ? p.fechaFin : '';
+        if (fechaFin && fechaFin < p.fecha) throw TesoError('La fecha de término debe ser igual o posterior a la de inicio');
+        if (fechaFin && fechaFin > tope) throw TesoError('La fecha de término es demasiado lejana');
+        if (p.partes.length > 40) throw TesoError('Demasiadas partes (máximo 40)');
+        var vistos = {};
+        var partes = p.partes.map(function (x, i) {
+          var id = String(x.id || ('p' + i)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || ('p' + i);
+          if (vistos[id]) id = id + '_' + i;
+          vistos[id] = 1;
+          var nom = String(x.nombre || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+          if (!nom) throw TesoError('Cada parte necesita un nombre');
+          var precio = Math.round(Number(x.precio) || 0);
+          if (precio < 0 || precio > MAX_MONTO) throw TesoError('Precio inválido en ' + nom);
+          var pn = x.precioNino === '' || x.precioNino === null || x.precioNino === undefined ? null : Math.round(Number(x.precioNino) || 0);
+          if (pn !== null && (pn < 0 || pn > MAX_MONTO)) throw TesoError('Precio de niños inválido en ' + nom);
+          return { id: id, nombre: nom, tipo: String(x.tipo || '').slice(0, 12), fecha: isDate(x.fecha) ? x.fecha : '', precio: precio, precioNino: pn };
+        });
+        partesTxt = JSON.stringify(partes);
+        cuota = 0; ninosDistinta = ''; cuotaNinos = 0;
+      }
       var now = env.now();
       var d = {
         ministerioId: m.id, nombre: nombre, fecha: p.fecha, cuota: cuota, descripcion: String(p.descripcion || '').trim().slice(0, 300),
-        estado: p.estado === 'cerrada' ? 'cerrada' : 'abierta', ninosDistinta: ninosDistinta, cuotaNinos: cuotaNinos, actualizadoEn: now
+        estado: p.estado === 'cerrada' ? 'cerrada' : 'abierta', ninosDistinta: ninosDistinta, cuotaNinos: cuotaNinos, fechaFin: fechaFin, partes: partesTxt, actualizadoEn: now
       };
       if (actual) return update('Actividades', actual.id, d);
       return insert('Actividades', Object.assign(d, { id: uid(), creadoPor: user.id, creadoEn: now }));
@@ -1454,7 +1478,19 @@ var TesoCore = (function () {
       return update('Inscripciones', ins.id, { pagoMonto: d.monto, fechaPago: d.fecha, movId: mov.id, actualizadoEn: now });
     }
     // cuota de una persona en una actividad general (niño: cuota de niños si la actividad la tiene) y la de sus cargas
-    function cuotaPersona(a, ins) { return ins.nino === 'si' && a.ninosDistinta === 'si' ? (a.cuotaNinos || 0) : (a.cuota || 0); }
+    function partesDe(a) { try { var l = JSON.parse(a.partes || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+    function cuotaPersona(a, ins) {
+      var partes = partesDe(a);
+      if (partes.length) {
+        // por partes: suma de las partes a las que asiste (por defecto, todas)
+        var sin = String(ins.sinPartes || '').split(',');
+        return partes.reduce(function (s, x) {
+          if (sin.indexOf(x.id) >= 0) return s;
+          return s + (ins.nino === 'si' && x.precioNino !== null && x.precioNino !== undefined ? x.precioNino : x.precio);
+        }, 0);
+      }
+      return ins.nino === 'si' && a.ninosDistinta === 'si' ? (a.cuotaNinos || 0) : (a.cuota || 0);
+    }
     function cuotaTotalInscripcion(a, ins) {
       return cuotaPersona(a, ins) + all('Inscripciones').filter(function (h) { return h.actividadId === a.id && h.cargoDe === ins.id; })
         .reduce(function (s, h) { return s + cuotaPersona(a, h); }, 0);
@@ -1487,8 +1523,18 @@ var TesoCore = (function () {
         var antes = mismos.filter(function (x) { return x.id === actual.cargoDe; })[0];
         if (antes && antes.movId) throw TesoError('El adulto que lo tenía a cargo ya pagó: anula ese pago antes de cambiarlo');
       }
+      // partes a las que NO asiste (actividad de varios días)
+      var sinPartes = actual ? String(actual.sinPartes || '') : '';
+      if (p.sinPartes !== undefined) {
+        var validas = partesDe(a).map(function (x) { return x.id; });
+        sinPartes = (Array.isArray(p.sinPartes) ? p.sinPartes : String(p.sinPartes || '').split(',')).map(String).filter(function (id) { return validas.indexOf(id) >= 0; }).join(',');
+        if (actual && sinPartes !== String(actual.sinPartes || '')) {
+          var pagador = actual.movId ? actual : actual.cargoDe ? mismos.filter(function (x) { return x.id === actual.cargoDe; })[0] : null;
+          if (pagador && pagador.movId) throw TesoError('La cuota ya está pagada: anula el pago antes de cambiar a qué partes asiste');
+        }
+      }
       var now = env.now();
-      var d = { nino: nino, cargoDe: cargoDe, actualizadoEn: now };
+      var d = { nino: nino, cargoDe: cargoDe, sinPartes: sinPartes, actualizadoEn: now };
       if (!actual || !actual.miembroId) d.nombre = nombre;
       if (actual) return update('Inscripciones', actual.id, d);
       return insert('Inscripciones', Object.assign(d, { id: uid(), actividadId: a.id, integranteId: '', miembroId: '', pagoMonto: 0, fechaPago: '', movId: '', creadoEn: now }));
