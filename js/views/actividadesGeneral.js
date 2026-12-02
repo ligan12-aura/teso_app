@@ -243,8 +243,12 @@ function renderActividad(root, ctx, aid) {
   const a = actividadesGenerales(data).find((x) => x.id === aid);
   if (!a) { root.innerHTML = `${cabecera('actividades', 'Actividades', '', true)}${emptyState('Actividad no encontrada', 'alert')}`; return; }
   const r = resumenActividadGeneral(data, a);
+  // personas que van: cada inscrito más sus cargas (adultos y niños)
+  const personasTot = r.ins.reduce((t, x) => {
+    const ad = (x.nino === 'si' ? 0 : 1) + (Number(x.cargasAdultos) || 0), ni = (x.nino === 'si' ? 1 : 0) + (Number(x.cargasNinos) || 0);
+    return { adultos: t.adultos + ad, ninos: t.ninos + ni, total: t.total + ad + ni };
+  }, { adultos: 0, ninos: 0, total: 0 });
   const mb = Object.fromEntries(data.miembros.map((m) => [m.id, m]));
-  const activosTot = data.miembros.filter((m) => activoHoy(m, data.hoy)).length;
   const nombreIns = (x) => (x.miembroId ? mb[x.miembroId]?.nombre : x.nombre) || '—';
   // cada adulto seguido de las personas a su cargo
   const porNombre = (l) => [...l].sort((x, y) => nombreIns(x).localeCompare(nombreIns(y), 'es'));
@@ -258,7 +262,7 @@ function renderActividad(root, ctx, aid) {
     <button class="btn btn-ghost danger-txt" data-eliminar>${icon('trash', 16)} Eliminar</button>`, true)}
   <p class="act-meta"><span class="am-item">${icon('clock', 15)} ${cap(fecha(a.fecha))}</span><span class="am-item">Cuota <b>${esc(textoCuota(a))}</b></span><span class="am-item">${a.estado === 'cerrada' ? '<span class="badge st-open">Cerrada</span>' : '<span class="badge st-ok">Abierta</span>'}</span>${a.descripcion ? `<span class="am-desc muted">${esc(a.descripcion)}</span>` : ''}</p>
   <section class="kpis kpis-4">
-    <article class="kpi"><span class="kpi-label">${icon('users', 15)} Confirmados</span><strong class="kpi-value">${r.ins.length}</strong><span class="kpi-sub">de ${activosTot} miembros activos</span></article>
+    <article class="kpi"><span class="kpi-label">${icon('users', 15)} Personas que van</span><strong class="kpi-value">${personasTot.total}</strong><span class="kpi-sub">${personasTot.adultos} adulto${personasTot.adultos === 1 ? '' : 's'}${personasTot.ninos ? ` · ${personasTot.ninos} niño${personasTot.ninos === 1 ? '' : 's'}` : ''} · ${r.ins.length} inscrito${r.ins.length === 1 ? '' : 's'} con sus cargas</span></article>
     <article class="kpi"><span class="kpi-label">${icon('checkCircle', 15)} Cuotas pagadas</span><strong class="kpi-value">${r.pagados} <small class="kpi-pct">de ${r.ins.length}</small></strong><span class="kpi-sub">recaudado ${money(r.cuotas)}${r.porCobrar ? ` · falta <b>${money(r.porCobrar)}</b>` : ''}</span></article>
     <article class="kpi"><span class="kpi-label"><i class="dot" style="background:var(--rose)"></i> Gastos</span><strong class="kpi-value">${money(r.gastos)}</strong><span class="kpi-sub">${r.otrosIngresos ? `otros ingresos ${money(r.otrosIngresos)}` : 'asociados a la actividad'}</span></article>
     <article class="kpi kpi-dark"><span class="kpi-label">Resultado de la actividad</span><strong class="kpi-value">${money(r.resultado)}</strong><span class="kpi-sub">${r.resultado < 0 ? 'la diferencia sale de la caja de la iglesia' : 'entradas menos salidas'}</span></article>
