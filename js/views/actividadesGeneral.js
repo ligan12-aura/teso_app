@@ -307,6 +307,7 @@ function renderActividad(root, ctx, aid) {
       </div>
     </article>
   </section>
+  ${resumenCocina(a, r)}
   ${tablaPartes(a, r, ins, nombreIns)}`;
 
   const accion = async (act, payload, ok) => {
@@ -321,6 +322,11 @@ function renderActividad(root, ctx, aid) {
   root.querySelector('[data-confirmar]').addEventListener('click', () => elegirConfirmados(ctx, a, r));
   root.querySelector('[data-nomiembro]').addEventListener('click', () => editarInscrito(ctx, a, r, null, nombreIns));
   // asistencia por partes: marcar o quitar una parte a un inscrito
+  // copiar el resumen de porciones (para mandarlo a quien cocina y hace las compras)
+  root.querySelector('[data-copiar-cocina]')?.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(textoCocina(a, r)); toast('Resumen copiado: pégalo en WhatsApp o donde quieras'); }
+    catch { toast('No se pudo copiar. Mantén presionado el texto para copiarlo.', 'err'); }
+  });
   root.querySelectorAll('[data-asiste]').forEach((c) => c.addEventListener('change', async () => {
     const x = r.ins.find((y) => y.id === c.dataset.asiste);
     const sin = new Set(String(x.sinPartes || '').split(',').filter(Boolean));
@@ -494,4 +500,46 @@ function tablaPartes(a, r, ins, nombreIns) {
       <tfoot><tr><td><b>Van</b></td>${partes.map((pt) => { const van = r.ins.filter((x) => asiste(x, pt)); const total = van.reduce((s2, x) => s2 + 1 + nCargas(x), 0); const ni = van.reduce((s2, x) => s2 + (x.nino === 'si' ? 1 : 0) + (Number(x.cargasNinos) || 0), 0); return `<td class="num"><b>${total}</b>${ni ? `<br><small class="muted">${ni} niño${ni === 1 ? '' : 's'}</small>` : ''}</td>`; }).join('')}<td class="num"><b>${money(r.ins.reduce((s2, x) => s2 + cuotaPersona(a, x) + cuotaCargas(a, x), 0))}</b></td></tr></tfoot>
     </table></div>` : emptyState('Agrega a los inscritos para marcar a qué partes van.', 'users')}
   </article>`;
+}
+
+// ---------------- Resumen para la cocina ----------------
+// Porciones de cada comida (desayunos, almuerzos y cenas), contando a los inscritos y sus cargas, con adultos y niños
+const COMIDAS = [['desayuno', 'Desayunos'], ['almuerzo', 'Almuerzos'], ['cena', 'Cenas']];
+function porcionesDe(r, pt) {
+  let adultos = 0, ninos = 0;
+  r.ins.filter((x) => asiste(x, pt)).forEach((x) => {
+    if (x.nino === 'si') ninos++; else adultos++;
+    adultos += Number(x.cargasAdultos) || 0;
+    ninos += Number(x.cargasNinos) || 0;
+  });
+  return { adultos, ninos, total: adultos + ninos };
+}
+const tipoComida = (pt) => (COMIDAS.find(([k]) => k === pt.tipo) ? pt.tipo : '');
+function datosCocina(a, r) {
+  const partes = partesDe(a).filter(tipoComida);
+  return COMIDAS.map(([k, titulo]) => {
+    const lista = partes.filter((pt) => pt.tipo === k).map((pt) => ({ pt, ...porcionesDe(r, pt) }));
+    return { k, titulo, lista, total: lista.reduce((s2, x) => s2 + x.total, 0) };
+  }).filter((g) => g.lista.length);
+}
+function resumenCocina(a, r) {
+  const grupos = datosCocina(a, r);
+  if (!grupos.length) return '';
+  return `<article class="card">
+    <header class="card-head wrap"><div><h3>Resumen para la cocina</h3><p class="muted">Porciones de cada comida según quiénes van (inscritos y sus cargas). Se actualiza al cambiar la asistencia por partes.</p></div>
+      <button class="btn btn-ghost btn-sm" data-copiar-cocina>${icon('file', 15)} Copiar resumen</button></header>
+    <div class="cocina-grid">${grupos.map((g) => `<section class="cocina-grupo">
+      <h4>${esc(g.titulo)} <span class="muted">· ${g.total} porciones en total</span></h4>
+      <ul>${g.lista.map((x) => `<li><span>${esc(x.pt.nombre)}</span><b>${x.total}</b><small class="muted">${x.adultos} adulto${x.adultos === 1 ? '' : 's'}${x.ninos ? ` · ${x.ninos} niño${x.ninos === 1 ? '' : 's'}` : ''}</small></li>`).join('')}</ul>
+    </section>`).join('')}</div>
+  </article>`;
+}
+function textoCocina(a, r) {
+  const grupos = datosCocina(a, r);
+  const lineas = [`${a.nombre} · porciones para la cocina`];
+  grupos.forEach((g) => {
+    lineas.push('', `${g.titulo} (${g.total} porciones en total):`);
+    g.lista.forEach((x) => lineas.push(`• ${x.pt.nombre}: ${x.total} (${x.adultos} adulto${x.adultos === 1 ? '' : 's'}${x.ninos ? `, ${x.ninos} niño${x.ninos === 1 ? '' : 's'}` : ''})`));
+  });
+  return lineas.join('\n');
 }
