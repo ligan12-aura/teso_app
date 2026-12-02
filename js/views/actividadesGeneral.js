@@ -19,7 +19,14 @@ export const cuotaPersona = (a, x) => {
   return x.nino === 'si' && a.ninosDistinta === 'si' ? (a.cuotaNinos || 0) : (a.cuota || 0);
 };
 export const cargasDe = (ins, x) => ins.filter((h) => h.cargoDe === x.id);
-export const cuotaTotal = (a, ins, x) => cuotaPersona(a, x) + cargasDe(ins, x).reduce((s, h) => s + cuotaPersona(a, h), 0);
+// cargas sin nombre: cantidad de adultos y niños a cargo de un miembro (van a las mismas partes que él)
+export const nCargas = (x) => (Number(x.cargasAdultos) || 0) + (Number(x.cargasNinos) || 0);
+export const textoCargas = (x) => {
+  const ad = Number(x.cargasAdultos) || 0, ni = Number(x.cargasNinos) || 0;
+  return [ad ? `${ad} adulto${ad === 1 ? '' : 's'}` : '', ni ? `${ni} niño${ni === 1 ? '' : 's'}` : ''].filter(Boolean).join(' y ');
+};
+export const cuotaCargas = (a, x) => (Number(x.cargasAdultos) || 0) * cuotaPersona(a, { ...x, nino: '' }) + (Number(x.cargasNinos) || 0) * cuotaPersona(a, { ...x, nino: 'si' });
+export const cuotaTotal = (a, ins, x) => cuotaPersona(a, x) + cuotaCargas(a, x) + cargasDe(ins, x).reduce((s, h) => s + cuotaPersona(a, h), 0);
 export const textoCuota = (a) => {
   const partes = partesDe(a);
   if (partes.length) return `por partes (${partes.length}) · completo ${money(partes.reduce((s, pt) => s + pt.precio, 0))}`;
@@ -267,7 +274,8 @@ function renderActividad(root, ctx, aid) {
         const cargas = cargasDe(r.ins, x);
         const total = cuotaTotal(a, r.ins, x);
         const etiquetas = `${x.nino === 'si' ? ' <span class="tag tag-ambar">Niño</span>' : ''}${!x.miembroId ? ' <span class="tag tag-gris">No miembro</span>' : ''}`;
-        const sub = adulto ? `a cargo de ${esc(nombreIns(adulto))}` : cargas.length ? `${cargas.length} a su cargo · cuota total ${money(total)}` : (m?.celular ? esc(m.celular) : '');
+        const conCargas = [textoCargas(x), cargas.length ? `${cargas.length} inscrito${cargas.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' y ');
+        const sub = adulto ? `a cargo de ${esc(nombreIns(adulto))}` : conCargas ? `con ${esc(conCargas)} a su cargo · cuota total ${money(total)}` : (m?.celular ? esc(m.celular) : '');
         const pago = adulto
           ? `<div class="ins-pago">${adulto.movId ? `<span class="badge st-ok">${icon('check', 13)} Pagado con ${esc(nombreIns(adulto).split(' ')[0])}</span>` : `<span class="badge st-open">Lo paga ${esc(nombreIns(adulto).split(' ')[0])}</span>`}</div>`
           : x.movId ? `<div class="ins-pago"><span class="badge st-ok">${icon('check', 13)} Pagó ${money(x.pagoMonto)}</span><small class="muted">${fecha(x.fechaPago)}</small><button class="link-btn" data-anular="${x.id}">Anular</button></div>`
@@ -358,13 +366,20 @@ function elegirConfirmados(ctx, a, r) {
         <button type="button" class="link-btn" data-todos>Marcar visibles</button><button type="button" class="link-btn" data-ninguno>Ninguno</button></div>
       <ul class="pick-list">${lista.map((m) => {
         const x = ya.get(m.id);
-        return `<li data-nombre="${esc(sinTildes(m.nombre))}"><label class="check"><input type="checkbox" name="i" value="${m.id}" ${x ? 'checked' : ''} ${x?.movId ? 'disabled' : ''}> ${esc(m.nombre)}${x?.movId ? ' <small class="muted">· ya pagó</small>' : ''}${m.estado !== 'activo' ? ` <small class="muted">· ${esc(m.estado)}</small>` : ''}</label></li>`;
+        return `<li data-nombre="${esc(sinTildes(m.nombre))}" class="pick-con-cargas"><label class="check"><input type="checkbox" name="i" value="${m.id}" ${x ? 'checked' : ''} ${x?.movId ? 'disabled' : ''}> ${esc(m.nombre)}${x?.movId ? ' <small class="muted">· ya pagó</small>' : ''}${m.estado !== 'activo' ? ` <small class="muted">· ${esc(m.estado)}</small>` : ''}</label>
+          <span class="pick-cargas" ${x ? '' : 'hidden'} title="Personas a su cargo (sin nombre): su cuota la paga este hermano">+ <input type="number" min="0" max="20" data-c-ad="${m.id}" value="${Number(x?.cargasAdultos) || 0}" ${x?.movId ? 'disabled' : ''} aria-label="Adultos a su cargo"> ad. <input type="number" min="0" max="20" data-c-ni="${m.id}" value="${Number(x?.cargasNinos) || 0}" ${x?.movId ? 'disabled' : ''} aria-label="Niños a su cargo"> niños</span></li>`;
       }).join('')}</ul>
       <p class="muted small" data-cuenta></p>`,
     submitLabel: 'Guardar confirmados',
     onOpen(f) {
       const cajas = [...f.querySelectorAll('[name=i]')];
-      const contar = () => { f.querySelector('[data-cuenta]').textContent = `${cajas.filter((c) => c.checked).length} confirmados`; };
+      const contar = () => {
+        cajas.forEach((c) => { c.closest('li').querySelector('.pick-cargas').hidden = !c.checked; });
+        const marcados = cajas.filter((c) => c.checked);
+        const cargas = marcados.reduce((s, c) => s + (+f.querySelector(`[data-c-ad="${c.value}"]`).value || 0) + (+f.querySelector(`[data-c-ni="${c.value}"]`).value || 0), 0);
+        f.querySelector('[data-cuenta]').textContent = `${marcados.length} confirmados${cargas ? ` · ${cargas} carga${cargas === 1 ? '' : 's'} (${marcados.length + cargas} personas en total)` : ''}`;
+      };
+      f.querySelectorAll('[data-c-ad], [data-c-ni]').forEach((i) => i.addEventListener('input', contar));
       cajas.forEach((c) => c.addEventListener('change', contar)); contar();
       f.querySelector('[data-buscar]').addEventListener('input', (e) => {
         const q = sinTildes(e.target.value);
@@ -375,7 +390,8 @@ function elegirConfirmados(ctx, a, r) {
     },
     async onSubmit(f) {
       const ids = [...f.querySelectorAll('[name=i]')].filter((c) => c.checked).map((c) => c.value);
-      const res = await call('setConfirmados', { actividadId: a.id, miembroIds: ids });
+      const cargas = Object.fromEntries(ids.map((id) => [id, { adultos: +f.querySelector(`[data-c-ad="${id}"]`).value || 0, ninos: +f.querySelector(`[data-c-ni="${id}"]`).value || 0 }]));
+      const res = await call('setConfirmados', { actividadId: a.id, miembroIds: ids, cargas });
       toast(`${res.confirmados} confirmados`);
       await ctx.refresh();
     }
@@ -408,19 +424,34 @@ function registrarPago(ctx, a, ins, nombre, total, nCargas) {
 
 // Inscrito: alguien que no es miembro (solo el nombre), si es niño y a cargo de qué adulto (su cuota se suma a la del adulto)
 function editarInscrito(ctx, a, r, x, nombreIns) {
-  // responsables posibles: miembros inscritos que no están a cargo de otro (la carga puede ser niño o adulto)
-  const adultos = r.ins.filter((y) => (!x || y.id !== x.id) && !y.cargoDe && y.miembroId).sort((p, q) => nombreIns(p).localeCompare(nombreIns(q), 'es'));
   const noMiembro = !x || !x.miembroId;
+  const adultoAntiguo = x?.cargoDe && r.ins.find((y) => y.id === x.cargoDe);
+  const precioNino = partesDe(a).length ? 'según las partes a las que va' : a.ninosDistinta === 'si' ? `cuota de niños: ${a.cuotaNinos ? money(a.cuotaNinos) : 'gratis'}` : 'paga la cuota de adulto';
   return modal({
     title: x ? `Inscrito · ${esc(nombreIns(x))}` : `Agregar quien no es miembro · ${esc(a.nombre)}`,
     body: `
       ${noMiembro ? `<label class="field"><span>Nombre</span><input name="nombre" maxlength="80" required placeholder="Nombre y apellido" value="${esc(x?.nombre || '')}"></label>` : ''}
-      <label class="check"><input type="checkbox" name="nino" ${x?.nino === 'si' ? 'checked' : ''}> Es niño ${a.ninosDistinta === 'si' ? `<small class="muted">(cuota de niños: ${a.cuotaNinos ? money(a.cuotaNinos) : 'gratis'})</small>` : '<small class="muted">(paga la cuota de adulto)</small>'}</label>
-      <label class="field"><span>A cargo de (opcional)</span><select name="cargoDe"><option value="">— Paga su propia cuota —</option>${adultos.map((y) => `<option value="${y.id}" ${x?.cargoDe === y.id ? 'selected' : ''}>${esc(nombreIns(y))}${y.movId ? ' (ya pagó)' : ''}</option>`).join('')}</select>
-        <small class="hint">Puede ser un niño o un adulto (por ejemplo, los hijos o el cónyuge a cargo del papá o la mamá). Solo un miembro puede tener personas a su cargo: su cuota se suma a la de él y él la paga.</small></label>
+      <label class="check"><input type="checkbox" name="nino" ${x?.nino === 'si' ? 'checked' : ''}> Es niño <small class="muted">(${precioNino})</small></label>
+      ${x && x.miembroId && !x.cargoDe ? `<h4 class="act-sub">Cargas</h4>
+        <p class="muted small">Personas que vienen con este hermano y cuya cuota paga él (hijos, cónyuge…). No hace falta escribir sus nombres.</p>
+        <div class="form-row">
+          <label class="field"><span>Adultos a su cargo</span><input type="number" name="cargasAdultos" min="0" max="20" value="${Number(x.cargasAdultos) || 0}"></label>
+          <label class="field"><span>Niños a su cargo</span><input type="number" name="cargasNinos" min="0" max="20" value="${Number(x.cargasNinos) || 0}"></label>
+        </div>
+        <p class="act-total" data-total-carga></p>` : noMiembro ? '<p class="muted small">Solo un miembro de la iglesia puede tener cargas.</p>' : ''}
+      ${adultoAntiguo ? `<p class="muted small">Está a cargo de ${esc(nombreIns(adultoAntiguo))}. <label class="check"><input type="checkbox" name="soltarCargo"> Que pague su propia cuota</label></p>` : ''}
       ${x && !x.miembroId ? `<div class="pt-borrar"><button type="button" class="btn btn-ghost btn-sm danger" data-quitar-ins>${icon('trash', 15)} Quitar de la actividad</button></div>` : ''}`,
     submitLabel: x ? 'Guardar' : 'Agregar',
     onOpen(f) {
+      const tot = f.querySelector('[data-total-carga]');
+      const calc = () => {
+        if (!tot) return;
+        const y = { ...x, nino: f.nino.checked ? 'si' : '', cargasAdultos: +f.cargasAdultos.value || 0, cargasNinos: +f.cargasNinos.value || 0 };
+        tot.innerHTML = nCargas(y) ? `Cuota total que paga: <b>${money(cuotaTotal(a, r.ins, y))}</b>` : '';
+      };
+      ['cargasAdultos', 'cargasNinos', 'nino'].forEach((n) => f[n]?.addEventListener('input', calc));
+      f.nino.addEventListener('change', calc);
+      calc();
       f.querySelector('[data-quitar-ins]')?.addEventListener('click', async () => {
         if (!(await confirmar(`¿Quitar a <b>${esc(nombreIns(x))}</b> de la actividad?`, { boton: 'Quitar', danger: true }))) return;
         try { await call('deleteInscripcionGeneral', { id: x.id }); toast('Quitado de la actividad'); f.closest('.modal-wrap')?.querySelector('[data-close]')?.click(); await ctx.refresh(); } catch (e) { toast(e.message, 'err'); }
@@ -428,7 +459,9 @@ function editarInscrito(ctx, a, r, x, nombreIns) {
     },
     async onSubmit(f) {
       const d = formData(f);
-      await call('saveInscripcionGeneral', { actividadId: a.id, id: x?.id, nombre: d.nombre || '', nino: f.nino.checked, cargoDe: d.cargoDe || '' });
+      const out = { actividadId: a.id, id: x?.id, nombre: d.nombre || '', nino: f.nino.checked, cargoDe: f.soltarCargo?.checked ? '' : (x?.cargoDe || '') };
+      if (f.cargasAdultos) { out.cargasAdultos = +f.cargasAdultos.value || 0; out.cargasNinos = +f.cargasNinos.value || 0; }
+      await call('saveInscripcionGeneral', out);
       toast(x ? 'Inscrito actualizado' : 'Agregado a la actividad');
       await ctx.refresh();
     }
@@ -448,10 +481,10 @@ function tablaPartes(a, r, ins, nombreIns) {
     ${ins.length ? `<div class="table-wrap"><table class="table act-grid-partes">
       <thead><tr><th>Inscrito</th>${partes.map((pt) => `<th class="num" title="${esc(pt.nombre)} · ${money(pt.precio)}">${esc(corto(pt))}<br><small class="muted">${money(pt.precio)}</small></th>`).join('')}<th class="num">Cuota</th></tr></thead>
       <tbody>${ins.map((x) => `<tr class="${x.cargoDe ? 'ins-carga' : ''}">
-        <td>${x.cargoDe ? '↳ ' : ''}${esc(nombreIns(x))}${x.nino === 'si' ? ' <span class="tag tag-ambar">Niño</span>' : ''}</td>
+        <td>${x.cargoDe ? '↳ ' : ''}${esc(nombreIns(x))}${x.nino === 'si' ? ' <span class="tag tag-ambar">Niño</span>' : ''}${nCargas(x) ? `<br><small class="muted">+ ${esc(textoCargas(x))} a su cargo</small>` : ''}</td>
         ${partes.map((pt) => `<td class="num"><input type="checkbox" data-asiste="${x.id}" data-parte="${esc(pt.id)}" ${asiste(x, pt) ? 'checked' : ''} ${bloqueado(x) ? 'disabled' : ''} aria-label="${esc(nombreIns(x))}: ${esc(pt.nombre)}"></td>`).join('')}
-        <td class="num strong">${money(cuotaPersona(a, x))}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td><b>Van</b></td>${partes.map((pt) => { const van = r.ins.filter((x) => asiste(x, pt)); const ni = van.filter((x) => x.nino === 'si').length; return `<td class="num"><b>${van.length}</b>${ni ? `<br><small class="muted">${ni} niño${ni === 1 ? '' : 's'}</small>` : ''}</td>`; }).join('')}<td class="num"><b>${money(r.ins.reduce((s2, x) => s2 + cuotaPersona(a, x), 0))}</b></td></tr></tfoot>
+        <td class="num strong">${money(cuotaPersona(a, x) + cuotaCargas(a, x))}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td><b>Van</b></td>${partes.map((pt) => { const van = r.ins.filter((x) => asiste(x, pt)); const total = van.reduce((s2, x) => s2 + 1 + nCargas(x), 0); const ni = van.reduce((s2, x) => s2 + (x.nino === 'si' ? 1 : 0) + (Number(x.cargasNinos) || 0), 0); return `<td class="num"><b>${total}</b>${ni ? `<br><small class="muted">${ni} niño${ni === 1 ? '' : 's'}</small>` : ''}</td>`; }).join('')}<td class="num"><b>${money(r.ins.reduce((s2, x) => s2 + cuotaPersona(a, x) + cuotaCargas(a, x), 0))}</b></td></tr></tfoot>
     </table></div>` : emptyState('Agrega a los inscritos para marcar a qué partes van.', 'users')}
   </article>`;
 }

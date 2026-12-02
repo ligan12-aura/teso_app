@@ -31,7 +31,7 @@ var TesoCore = (function () {
     // Actividades con cuota de un ministerio (o de la tesorería general si ministerioId está vacío) y sus inscritos.
     // En las de la tesorería general los inscritos son miembros (miembroId); en las de un ministerio, integrantes.
     Actividades: ['id', 'ministerioId', 'nombre', 'fecha', 'cuota', 'descripcion', 'estado', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'cuotaNinos', 'ninosDistinta', 'fechaFin', 'partes'],
-    Inscripciones: ['id', 'actividadId', 'integranteId', 'pagoMonto', 'fechaPago', 'movId', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'miembroId', 'nombre', 'nino', 'cargoDe', 'sinPartes'],
+    Inscripciones: ['id', 'actividadId', 'integranteId', 'pagoMonto', 'fechaPago', 'movId', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'miembroId', 'nombre', 'nino', 'cargoDe', 'sinPartes', 'cargasAdultos', 'cargasNinos'],
     // Asistencia: una fila por reunión (culto, escuela dominical u otra actividad) con los presentes
     // en una sola celda: "m:<miembro>,i:<integrante>,v:<visita>"
     Asistencias: ['id', 'fecha', 'actividad', 'notas', 'presentes', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
@@ -48,7 +48,7 @@ var TesoCore = (function () {
     CompromisosTemplo: ['id', 'miembroId', 'conyugeId', 'monto', 'desde', 'hasta', 'notas', 'activo', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'nombre'],
     AportesTemplo: ['id', 'compromisoId', 'miembroId', 'conyugeId', 'mes', 'fecha', 'monto', 'medio', 'notas', 'movGeneralId', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor']
   };
-  var NUMERIC = { monto: 1, itemMensual: 1, presupuestoMensual: 1, cuota: 1, pagoMonto: 1, cuotaNinos: 1 };
+  var NUMERIC = { monto: 1, itemMensual: 1, presupuestoMensual: 1, cuota: 1, pagoMonto: 1, cuotaNinos: 1, cargasAdultos: 1, cargasNinos: 1 };
   var BOOL = { activo: 1, debeCambiarPass: 1 };
 
   // Tipos de gasto/ingreso de la tesorería general: cada grupo reúne varias categorías
@@ -1441,8 +1441,18 @@ var TesoCore = (function () {
         }
       });
       var now = env.now();
+      // cargas sin nombre al confirmar: { miembroId: { adultos, ninos } }
+      var cargas = p.cargas && typeof p.cargas === 'object' ? p.cargas : {};
+      var cant = function (mid, k) { var v = Math.round(Number((cargas[mid] || {})[k]) || 0); if (v < 0 || v > 20) throw TesoError('Cantidad de cargas inválida (máximo 20)'); return v; };
       var nuevos = Object.keys(ids).filter(function (id) { return !ya[id]; }).map(function (id) {
-        return { id: uid(), actividadId: a.id, integranteId: '', miembroId: id, pagoMonto: 0, fechaPago: '', movId: '', creadoEn: now, actualizadoEn: now };
+        return { id: uid(), actividadId: a.id, integranteId: '', miembroId: id, pagoMonto: 0, fechaPago: '', movId: '', cargasAdultos: cant(id, 'adultos'), cargasNinos: cant(id, 'ninos'), creadoEn: now, actualizadoEn: now };
+      });
+      existentes.forEach(function (x) {
+        if (!ids[x.miembroId] || !cargas[x.miembroId] || x.cargoDe) return;
+        var ad = cant(x.miembroId, 'adultos'), ni = cant(x.miembroId, 'ninos');
+        if (ad === (Number(x.cargasAdultos) || 0) && ni === (Number(x.cargasNinos) || 0)) return;
+        if (x.movId) { var mbc = find('Miembros', x.miembroId); throw TesoError((mbc ? mbc.nombre : 'Un miembro') + ' ya pagó su cuota: anula el pago antes de cambiar sus cargas.'); }
+        update('Inscripciones', x.id, { cargasAdultos: ad, cargasNinos: ni, actualizadoEn: now });
       });
       if (nuevos.length) insertMany('Inscripciones', nuevos);
       return { confirmados: Object.keys(ids).length };
@@ -1460,7 +1470,8 @@ var TesoCore = (function () {
         var cargas = all('Inscripciones').filter(function (h) { return h.actividadId === a.id && h.cargoDe === ins.id; });
         var montoG = p.monto === undefined || p.monto === '' ? cuotaTotalInscripcion(a, ins) : p.monto;
         var nomG = mbG ? mbG.nombre : (ins.nombre || '');
-        var dg = datosGeneral({ tipo: 'ingreso', fecha: p.fecha, monto: montoG, medio: p.medio || 'Efectivo', categoria: CUOTA_GENERAL, descripcion: 'Cuota ' + a.nombre + (nomG ? ' · ' + nomG : '') + (cargas.length ? ' (+' + cargas.length + ' a su cargo)' : '') });
+        var nCargas = cargas.length + (Number(ins.cargasAdultos) || 0) + (Number(ins.cargasNinos) || 0);
+        var dg = datosGeneral({ tipo: 'ingreso', fecha: p.fecha, monto: montoG, medio: p.medio || 'Efectivo', categoria: CUOTA_GENERAL, descripcion: 'Cuota ' + a.nombre + (nomG ? ' · ' + nomG : '') + (nCargas ? ' (+' + nCargas + ' a su cargo)' : '') });
         var nowG = env.now();
         var movG = insert('MovimientosGenerales', Object.assign(dg, { id: uid(), archivoId: '', origen: 'cuota', refId: ins.id, actividadId: a.id, creadoPor: user.id, creadoEn: nowG, actualizadoEn: nowG }));
         return update('Inscripciones', ins.id, { pagoMonto: dg.monto, fechaPago: dg.fecha, movId: movG.id, actualizadoEn: nowG });
@@ -1491,8 +1502,15 @@ var TesoCore = (function () {
       }
       return ins.nino === 'si' && a.ninosDistinta === 'si' ? (a.cuotaNinos || 0) : (a.cuota || 0);
     }
+    // cargas sin nombre (cantidad de adultos y de niños a cargo de un miembro): pagan lo mismo que él (las mismas
+    // partes, si la actividad es de varios días), los niños con su precio de niños
+    function cuotaCargas(a, ins) {
+      var ad = Number(ins.cargasAdultos) || 0, ni = Number(ins.cargasNinos) || 0;
+      if (!ad && !ni) return 0;
+      return ad * cuotaPersona(a, Object.assign({}, ins, { nino: '' })) + ni * cuotaPersona(a, Object.assign({}, ins, { nino: 'si' }));
+    }
     function cuotaTotalInscripcion(a, ins) {
-      return cuotaPersona(a, ins) + all('Inscripciones').filter(function (h) { return h.actividadId === a.id && h.cargoDe === ins.id; })
+      return cuotaPersona(a, ins) + cuotaCargas(a, ins) + all('Inscripciones').filter(function (h) { return h.actividadId === a.id && h.cargoDe === ins.id; })
         .reduce(function (s, h) { return s + cuotaPersona(a, h); }, 0);
     }
     // Inscrito en una actividad de la tesorería general: alguien que no es miembro (solo el nombre), si es niño
@@ -1534,7 +1552,16 @@ var TesoCore = (function () {
         }
       }
       var now = env.now();
-      var d = { nino: nino, cargoDe: cargoDe, sinPartes: sinPartes, actualizadoEn: now };
+      // cargas sin nombre: solo un miembro de la iglesia puede tenerlas
+      var cAd = actual ? Number(actual.cargasAdultos) || 0 : 0, cNi = actual ? Number(actual.cargasNinos) || 0 : 0;
+      if (p.cargasAdultos !== undefined || p.cargasNinos !== undefined) {
+        cAd = Math.round(Number(p.cargasAdultos) || 0); cNi = Math.round(Number(p.cargasNinos) || 0);
+        if (cAd < 0 || cNi < 0 || cAd > 20 || cNi > 20) throw TesoError('Cantidad de cargas inválida (máximo 20)');
+        if ((cAd || cNi) && !(actual && actual.miembroId)) throw TesoError('Solo un miembro de la iglesia puede tener cargas');
+        if ((cAd || cNi) && cargoDe) throw TesoError('Quien está a cargo de otro no puede tener cargas');
+        if (actual && actual.movId && (cAd !== (Number(actual.cargasAdultos) || 0) || cNi !== (Number(actual.cargasNinos) || 0))) throw TesoError('Ya pagó su cuota: anula el pago antes de cambiar sus cargas');
+      }
+      var d = { nino: nino, cargoDe: cargoDe, sinPartes: sinPartes, cargasAdultos: cAd, cargasNinos: cNi, actualizadoEn: now };
       if (!actual || !actual.miembroId) d.nombre = nombre;
       if (actual) return update('Inscripciones', actual.id, d);
       return insert('Inscripciones', Object.assign(d, { id: uid(), actividadId: a.id, integranteId: '', miembroId: '', pagoMonto: 0, fechaPago: '', movId: '', creadoEn: now }));
