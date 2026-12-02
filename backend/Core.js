@@ -1475,6 +1475,8 @@ var TesoCore = (function () {
       if (cargoDe) {
         var adulto = mismos.filter(function (x) { return x.id === cargoDe; })[0];
         if (!adulto) throw TesoError('El adulto elegido no está inscrito en la actividad');
+        // la carga (niño o adulto) queda solo a cargo de un miembro de la iglesia
+        if (!adulto.miembroId) throw TesoError('Solo un miembro de la iglesia puede tener personas a su cargo');
         if (actual && adulto.id === actual.id) throw TesoError('Una persona no puede quedar a su propio cargo');
         if (adulto.cargoDe) throw TesoError('Elige a un adulto que no esté a cargo de otra persona');
         if (adulto.movId) throw TesoError('Ese adulto ya pagó su cuota: anula su pago antes de agregarle cargas');

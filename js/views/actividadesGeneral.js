@@ -275,7 +275,8 @@ function registrarPago(ctx, a, ins, nombre, total, nCargas) {
 
 // Inscrito: alguien que no es miembro (solo el nombre), si es niño y a cargo de qué adulto (su cuota se suma a la del adulto)
 function editarInscrito(ctx, a, r, x, nombreIns) {
-  const adultos = r.ins.filter((y) => (!x || y.id !== x.id) && !y.cargoDe).sort((p, q) => nombreIns(p).localeCompare(nombreIns(q), 'es'));
+  // responsables posibles: miembros inscritos que no están a cargo de otro (la carga puede ser niño o adulto)
+  const adultos = r.ins.filter((y) => (!x || y.id !== x.id) && !y.cargoDe && y.miembroId).sort((p, q) => nombreIns(p).localeCompare(nombreIns(q), 'es'));
   const noMiembro = !x || !x.miembroId;
   return modal({
     title: x ? `Inscrito · ${esc(nombreIns(x))}` : `Agregar quien no es miembro · ${esc(a.nombre)}`,
@@ -283,7 +284,7 @@ function editarInscrito(ctx, a, r, x, nombreIns) {
       ${noMiembro ? `<label class="field"><span>Nombre</span><input name="nombre" maxlength="80" required placeholder="Nombre y apellido" value="${esc(x?.nombre || '')}"></label>` : ''}
       <label class="check"><input type="checkbox" name="nino" ${x?.nino === 'si' ? 'checked' : ''}> Es niño ${a.ninosDistinta === 'si' ? `<small class="muted">(cuota de niños: ${a.cuotaNinos ? money(a.cuotaNinos) : 'gratis'})</small>` : '<small class="muted">(paga la cuota de adulto)</small>'}</label>
       <label class="field"><span>A cargo de (opcional)</span><select name="cargoDe"><option value="">— Paga su propia cuota —</option>${adultos.map((y) => `<option value="${y.id}" ${x?.cargoDe === y.id ? 'selected' : ''}>${esc(nombreIns(y))}${y.movId ? ' (ya pagó)' : ''}</option>`).join('')}</select>
-        <small class="hint">Por ejemplo, los hijos a cargo del papá o la mamá: su cuota se suma a la de ese adulto y él la paga.</small></label>
+        <small class="hint">Puede ser un niño o un adulto (por ejemplo, los hijos o el cónyuge a cargo del papá o la mamá). Solo un miembro puede tener personas a su cargo: su cuota se suma a la de él y él la paga.</small></label>
       ${x && !x.miembroId ? `<div class="pt-borrar"><button type="button" class="btn btn-ghost btn-sm danger" data-quitar-ins>${icon('trash', 15)} Quitar de la actividad</button></div>` : ''}`,
     submitLabel: x ? 'Guardar' : 'Agregar',
     onOpen(f) {
