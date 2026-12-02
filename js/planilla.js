@@ -519,3 +519,6 @@ export function leerPlanilla(wb) {
     movimientos: out
   };
 }
+
+// estilos compartidos con las hojas adicionales (planillaExtra.js)
+export { C, PESOS, PESOS_OSCURO, PCT, FUENTE, fill, borde, abajo, banda, encabezado, colLetra, MESES_C };

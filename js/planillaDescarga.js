@@ -2,6 +2,7 @@
 import { toast, modal } from './ui.js';
 import { saldoGeneralHasta, presupuestoGeneralMensual } from './calc.js';
 import { construirPlanilla } from './planilla.js';
+import { hojasDiezmos, hojaProTemplo, hojaMiembros } from './planillaExtra.js';
 
 const EXCELJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
 const pad = (n) => String(n).padStart(2, '0');
@@ -47,28 +48,73 @@ async function guardar(wb, nombre) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+// Contenido que se puede elegir al descargar (tesorería, diezmos, pro templo, miembros)
+const SECCIONES = [
+  ['tesoreria', 'Tesorería general', 'Resumen, flujo de caja, movimientos y presupuesto por tipo'],
+  ['diezmos', 'Diezmos', 'Control por hermano y mes, y el detalle de cada diezmo'],
+  ['protemplo', 'Ofrenda pro templo', 'Comprometidos, aportes por mes y atrasos'],
+  ['miembros', 'Miembros', 'Ficha de todos los miembros (datos personales)']
+];
+const CLAVE_SEL = 'teso_planilla_secciones';
+
+function elegirContenido(data) {
+  const actual = Number(data.hoy.slice(0, 4));
+  const conAnio = [...data.movGenerales.map((m) => m.fecha), ...(data.diezmos || []).map((d) => d.mes || d.fecha), ...(data.aportesTemplo || []).map((a) => a.mes)];
+  const anios = [...new Set([actual, ...conAnio.map((f) => Number(String(f).slice(0, 4)))])].filter((y) => y > 2000).sort((a, b) => b - a);
+  let previas = ['tesoreria'];
+  try { const v = JSON.parse(localStorage.getItem(CLAVE_SEL) || 'null'); if (Array.isArray(v) && v.length) previas = v; } catch { /* sin almacenamiento */ }
+  const disponible = (k) => k === 'tesoreria' || (k === 'diezmos' ? !!(data.diezmos || []).length || !!data.miembros?.length : k === 'protemplo' ? !!(data.compromisosTemplo || []).length : !!data.miembros?.length);
+  return modal({
+    title: 'Descargar planilla',
+    body: `<p class="muted">Elige qué incluir. Cada parte queda en sus propias hojas del mismo archivo Excel.</p>
+      <div class="desc-secciones">${SECCIONES.map(([k, t, d]) => `<label class="check desc-sec"><input type="checkbox" name="sec" value="${k}" ${previas.includes(k) && disponible(k) ? 'checked' : ''} ${disponible(k) ? '' : 'disabled'}> <span><b>${t}</b><br><small class="muted">${d}</small></span></label>`).join('')}</div>
+      <label class="field"><span>Año</span><select name="anio">${anios.map((y) => `<option ${y === actual ? 'selected' : ''}>${y}</option>`).join('')}</select><small class="hint">La ficha de miembros no depende del año.</small></label>`,
+    submitLabel: 'Descargar',
+    onSubmit: (f) => {
+      const secciones = [...f.querySelectorAll('[name=sec]:checked')].map((c) => c.value);
+      if (!secciones.length) throw new Error('Elige al menos una parte');
+      try { localStorage.setItem(CLAVE_SEL, JSON.stringify(secciones)); } catch { /* sin almacenamiento */ }
+      return { anio: Number(f.anio.value), secciones };
+    }
+  });
+}
+
 export async function descargarPlanillaGeneral(data) {
-  const anio = await elegirAnio(data, data.movGenerales);
-  if (!anio) return;
+  const elegido = await elegirContenido(data);
+  if (!elegido) return;
+  const { anio, secciones } = elegido;
   toast('Generando planilla…');
   const ExcelJS = await cargarExcelJS();
-  const desde = data.config.fechaSaldoInicial || '';
-  const movs = data.movGenerales
-    .filter((m) => m.fecha.startsWith(String(anio)) && (!desde || m.fecha >= desde))
-    .map((m) => ({
-      id: m.id, fecha: m.fecha, tipo: m.tipo, categoria: m.categoria, descripcion: m.descripcion, monto: m.monto, medio: m.medio,
-      boleta: !!m.archivoId, observacion: m.origen === 'transferencia' ? 'Transferencia de ítem' : m.origen === 'diezmo' ? 'Diezmo registrado por hermano' : m.origen === 'importado' ? 'Importado del historial' : ''
-    }));
-  const wb = construirPlanilla(ExcelJS, {
-    ambito: 'general', titulo: 'Tesorería general', iglesia: data.config.nombreIglesia, anio, generado: generadoAhora(),
-    saldoInicial: saldoGeneralHasta(data, `${anio - 1}-12`), presupuestoMensual: presupuestoGeneralMensual(data, `${anio}-12` < data.hoy.slice(0, 7) ? `${anio}-12` : data.hoy.slice(0, 7)),
-    presupuestosMes: Array.from({ length: 12 }, (_, i) => presupuestoGeneralMensual(data, `${anio}-${String(i + 1).padStart(2, '0')}`)),
-    grupos: data.grupos, movimientos: movs,
-    // presupuesto por ítem de gasto (hoja "Presupuesto por tipo") y meses transcurridos del año
-    presupuestoCategorias: data.config.presupuestoCategorias || {},
-    mesesTranscurridos: String(anio) < data.hoy.slice(0, 4) ? 12 : String(anio) > data.hoy.slice(0, 4) ? 0 : +data.hoy.slice(5, 7)
-  });
-  await guardar(wb, `Planilla Tesorería general ${anio}.xlsx`);
+  let wb;
+  if (secciones.includes('tesoreria')) {
+    const desde = data.config.fechaSaldoInicial || '';
+    const movs = data.movGenerales
+      .filter((m) => m.fecha.startsWith(String(anio)) && (!desde || m.fecha >= desde))
+      .map((m) => ({
+        id: m.id, fecha: m.fecha, tipo: m.tipo, categoria: m.categoria, descripcion: m.descripcion, monto: m.monto, medio: m.medio,
+        boleta: !!m.archivoId, observacion: m.origen === 'transferencia' ? 'Transferencia de ítem' : m.origen === 'diezmo' ? 'Diezmo registrado por hermano' : m.origen === 'importado' ? 'Importado del historial' : ''
+      }));
+    wb = construirPlanilla(ExcelJS, {
+      ambito: 'general', titulo: 'Tesorería general', iglesia: data.config.nombreIglesia, anio, generado: generadoAhora(),
+      saldoInicial: saldoGeneralHasta(data, `${anio - 1}-12`), presupuestoMensual: presupuestoGeneralMensual(data, `${anio}-12` < data.hoy.slice(0, 7) ? `${anio}-12` : data.hoy.slice(0, 7)),
+      presupuestosMes: Array.from({ length: 12 }, (_, i) => presupuestoGeneralMensual(data, `${anio}-${String(i + 1).padStart(2, '0')}`)),
+      grupos: data.grupos, movimientos: movs,
+      // presupuesto por ítem de gasto (hoja "Presupuesto por tipo") y meses transcurridos del año
+      presupuestoCategorias: data.config.presupuestoCategorias || {},
+      mesesTranscurridos: String(anio) < data.hoy.slice(0, 4) ? 12 : String(anio) > data.hoy.slice(0, 4) ? 0 : +data.hoy.slice(5, 7)
+    });
+  } else {
+    wb = new ExcelJS.Workbook();
+    wb.creator = 'App de administración · ' + (data.config.nombreIglesia || '');
+    wb.created = new Date();
+    wb.calcProperties.fullCalcOnLoad = true;
+  }
+  if (secciones.includes('diezmos')) hojasDiezmos(wb, data, anio);
+  if (secciones.includes('protemplo')) hojaProTemplo(wb, data, anio);
+  if (secciones.includes('miembros')) hojaMiembros(wb, data);
+  const nombres = { tesoreria: 'Tesorería', diezmos: 'Diezmos', protemplo: 'Pro templo', miembros: 'Miembros' };
+  const titulo = secciones.length === SECCIONES.length ? 'completa' : secciones.map((k) => nombres[k]).join(', ');
+  await guardar(wb, `Planilla ${titulo} ${anio}.xlsx`.replace(/[\\/:*?"<>|]/g, ''));
 }
 
 export async function descargarPlanillaMinisterio(data, mid) {

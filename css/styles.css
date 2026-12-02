@@ -1267,3 +1267,7 @@ body.is-login .guia-btn { display: none; }
   .miembros-table .m-col { display: none; }
   .miembros-table .m-movil { display: block; margin-top: 2px; color: var(--muted); }
 }
+
+.desc-secciones { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 14px; }
+.desc-sec { align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.desc-sec input { margin-top: 3px; }
