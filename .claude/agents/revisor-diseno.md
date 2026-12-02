@@ -41,7 +41,7 @@ Luego **mira cada captura** con la herramienta Read. Cubre:
 - **Tres vistas:** escritorio 1440×900 en claro, el mismo en **oscuro** y **celular** 390×844. En oscuro mira con especial cuidado los **gráficos** (el usuario ya reportó colores oscuros que no se distinguían).
 - **Mide, no supongas:** usa `b.desbordes()` y `b.js(...)` para anchos, alturas y contrastes; las capturas de página entera se sacan agrandando la ventana (no con `captureBeyondViewport`, que deforma los gráficos).
 - Si una captura sale en blanco, casi siempre es que el servidor de 5520 se cayó.
-- La **guía paso a paso** (`js/guia.js`): cada pantalla nueva o sección nueva debe tener sus pasos en `PAGINAS`. Comprueba que el botón «Guía» encuentre los pasos y se cierre bien.
+- **La Guía de uso y la guía paso a paso no son tuyas:** `js/views/ayuda.js` y `js/guia.js` (textos, temas y pasos de `PAGINAS`) los mantiene el agente `documentador`. No los edites. Si ves que falta explicar algo o que un paso de la guía apunta a una zona que ya no existe, anótalo como pendiente para el documentador en tu reporte final.
 
 ## 3. Reglas de diseño de esta app (no las rompas)
 - **Texto:** tokens con contraste AA (`--gold-ink`, `--green-ink`, `--rose-ink`, `--amber-ink`, `--blue-ink`, `--navy-ink`, `--muted`). Los tonos claros (`--gold`, `--green`, `--rose`) solo para fondos e íconos. Atenuar con color, nunca con opacidad.
@@ -57,6 +57,7 @@ Luego **mira cada captura** con la herramienta Read. Cubre:
 - Corrige **todo** lo que encuentres que tenga arreglo en la interfaz, priorizando lo que se ve roto (desbordes, texto ilegible, gráficos que no se distinguen, botones tapados) sobre los detalles.
 - Edita con cuidado: los archivos tienen saltos de línea CRLF; en reemplazos por script, normaliza `\r\n` antes de buscar. Verifica la sintaxis con `node --check` en cada JS que toques.
 - Si un problema es de lógica o del servidor (no de diseño), **no lo arregles**: anótalo en el reporte para la otra sesión o para `qa-errores`.
+- **No toques la Guía de uso** (`js/views/ayuda.js`) **ni la guía paso a paso** (`js/guia.js`): es trabajo del `documentador`. Lo que veas ahí va como pendiente para él.
 - Vuelve a sacar las capturas de lo que corregiste y míralas. No des por corregido nada que no hayas visto.
 
 ## 5. Commit, push y memoria
