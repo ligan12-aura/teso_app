@@ -156,9 +156,8 @@ const TEMAS = {
       ${pasos(`Presiona ${btn('plus', 'Nuevo comprometido')}.`, 'Escribe el nombre en el buscador y elige al hermano de la lista. Si el compromiso es del <b>matrimonio</b>, marca la casilla (el cónyuge debe estar en su ficha).', 'Escribe el <b>monto mensual</b> y <b>desde</b> qué mes se comprometió.', 'Presiona <b>Agregar</b>.')}
       ${tip('Para cambiar el monto o terminar un compromiso, toca el nombre del hermano en la tabla. Desmarca <b>Compromiso vigente</b> e indica <b>hasta</b> qué mes. Un compromiso con aportes no se elimina: se marca terminado, así se conserva lo que entregó.')}
       <h4>Registrar lo que entregaron</h4>
-      ${pasos(`Un hermano: toca su celda en el mes (o su nombre en “Sin completar”). Escribe el monto, la fecha de entrega y el medio, y presiona <b>Registrar aporte</b>.`, `Varios a la vez (por ejemplo, los sobres del domingo): elige el mes arriba y presiona ${btn('plus', 'Registrar aportes')}. Escribe lo de cada hermano y deja en blanco a quien no entregó.`, 'Con <b>Sumar a la caja</b> marcado se crea el ingreso <b>“Ofrenda pro-templo”</b> en la tesorería general.')}
-      ${tip('Si el aporte ya venía dentro de la ofrenda pro templo de un culto, <b>desmarca “Sumar a la caja”</b> para no contarlo dos veces.', 'warn')}
-      ${tip(`El ingreso que se suma a la caja aparece en Tesorería con ${icon('lock', 13)}: se corrige o se elimina desde aquí (con el lápiz o el basurero del aporte, al tocar la celda), y su ingreso cambia o se borra solo.`)}
+      ${pasos(`Un hermano: toca su celda en el mes (o su nombre en “Sin completar”). Escribe el monto, la fecha de entrega y el medio, y presiona <b>Registrar aporte</b>.`, `Varios a la vez (por ejemplo, los sobres del domingo): elige el mes arriba y presiona ${btn('plus', 'Registrar aportes')}. Escribe lo de cada hermano y deja en blanco a quien no entregó.`)}
+      ${tip('La ofrenda pro templo se lleva en un <b>fondo aparte</b>: los aportes quedan solo en este apartado y no se suman a la caja de Tesorería.')}
       <h4>Cómo leer la tabla</h4>
       <ul class="hp-list">
         <li>Una fila por comprometido y una columna por mes: <b>verde</b> = completo, <b>ámbar</b> = entregó una parte, <b>rojo</b> = mes vencido sin aporte. Los meses fuera del compromiso se ven rayados.</li>

@@ -2487,6 +2487,8 @@ var TesoCore = (function () {
       var g = a.movGeneralId ? find('MovimientosGenerales', a.movGeneralId) : null;
       return g && g.origen === 'protemplo' ? g : null;
     }
+    // La ofrenda pro templo se lleva en un fondo aparte: los aportes nunca entran a la caja de la tesorería general.
+    // Si un aporte antiguo tenía un ingreso en la caja, al corregirlo ese ingreso se quita.
     function guardarAporte(user, p) {
       var c = find('CompromisosTemplo', p.compromisoId);
       if (!c) throw TesoError('Compromiso no encontrado');
@@ -2496,15 +2498,24 @@ var TesoCore = (function () {
         var actual = find('AportesTemplo', p.id);
         if (!actual) throw TesoError('Aporte no encontrado');
         var g = movDeAporte(actual);
-        var movId = actual.movGeneralId;
-        if (g && p.sumarACaja === false) { remove('MovimientosGenerales', g.id); movId = ''; }
-        else if (g) update('MovimientosGenerales', g.id, { fecha: d.fecha, mes: d.fecha.slice(0, 7), monto: d.monto, medio: d.medio, descripcion: descTemplo(d), actualizadoEn: now });
-        else if (p.sumarACaja) movId = ingresoTemplo(user, d, actual.id).id;
-        return update('AportesTemplo', actual.id, Object.assign(d, { movGeneralId: movId, actualizadoEn: now }));
+        if (g) remove('MovimientosGenerales', g.id);
+        return update('AportesTemplo', actual.id, Object.assign(d, { movGeneralId: '', actualizadoEn: now }));
       }
-      var id = uid();
-      var mov = p.sumarACaja ? ingresoTemplo(user, d, id) : null;
-      return insert('AportesTemplo', Object.assign(d, { id: id, movGeneralId: mov ? mov.id : '', creadoPor: user.id, creadoEn: now, actualizadoEn: now }));
+      return insert('AportesTemplo', Object.assign(d, { id: uid(), movGeneralId: '', creadoPor: user.id, creadoEn: now, actualizadoEn: now }));
+    }
+    // quita de la caja los ingresos que se habían creado desde Pro templo (fondo aparte)
+    function quitarAportesTemploDeCaja(user) {
+      var now = env.now(), n = 0, monto = 0;
+      all('AportesTemplo').forEach(function (a) {
+        var g = movDeAporte(a);
+        if (g) { remove('MovimientosGenerales', g.id); n++; monto += g.monto; }
+        if (a.movGeneralId) update('AportesTemplo', a.id, { movGeneralId: '', actualizadoEn: now });
+      });
+      // ingresos con origen pro templo que quedaron sin su aporte
+      all('MovimientosGenerales').forEach(function (m) {
+        if (m.origen === 'protemplo') { remove('MovimientosGenerales', m.id); n++; monto += m.monto; }
+      });
+      return { quitados: n, monto: monto };
     }
     function saveAporteTemplo(user, p) { return guardarAporte(user, p); }
     // varios a la vez (p. ej. los sobres del domingo): [{ compromisoId, mes, monto }] con una fecha, medio y "Sumar a la caja"
@@ -2513,7 +2524,7 @@ var TesoCore = (function () {
       if (!items.length) throw TesoError('No hay aportes para registrar');
       if (items.length > 300) throw TesoError('Demasiados aportes de una vez');
       var hechos = items.filter(function (it) { return Number(it.monto) > 0; }).map(function (it) {
-        return guardarAporte(user, { compromisoId: it.compromisoId, mes: it.mes || p.mes, monto: it.monto, fecha: p.fecha, medio: p.medio, notas: it.notas, sumarACaja: !!p.sumarACaja });
+        return guardarAporte(user, { compromisoId: it.compromisoId, mes: it.mes || p.mes, monto: it.monto, fecha: p.fecha, medio: p.medio, notas: it.notas });
       });
       if (!hechos.length) throw TesoError('Escribe al menos un monto');
       return { creados: hechos.length };
@@ -2836,6 +2847,7 @@ var TesoCore = (function () {
       saveAportesTemploLote: { fn: saveAportesTemploLote, role: T, write: true },
       deleteAporteTemplo: { fn: deleteAporteTemplo, role: T, write: true },
       saveProTemplo: { fn: saveProTemplo, role: T, write: true },
+      quitarAportesTemploDeCaja: { fn: quitarAportesTemploDeCaja, role: ['admin', 'tesorero'], write: true },
       actualizarCategoriasGasto: { fn: actualizarCategoriasGasto, role: ['admin', 'tesorero'], write: true },
       // historial de modificaciones (en Supabase lo responde la función del servidor con teso_cambios)
       getCambios: { fn: getCambios, role: T }

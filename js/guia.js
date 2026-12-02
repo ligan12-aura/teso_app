@@ -91,7 +91,7 @@ const PAGINAS = {
   protemplo: [
     { en: '.page-head', titulo: 'Ofrenda pro templo', texto: 'Control de los hermanos que se comprometieron a ofrendar un monto cada mes para pagar el préstamo de la ampliación del templo. Elige el mes arriba.' },
     { en: 'b:Nuevo comprometido', titulo: 'Agregar comprometidos', texto: 'Registra al hermano (o al matrimonio), el monto mensual y desde qué mes se comprometió. Tocando su nombre en la tabla lo editas o lo marcas como terminado.' },
-    { en: 'b:Registrar aportes', titulo: 'Registrar aportes', texto: 'Anota de una vez lo que entregó cada comprometido en el mes. Con «Sumar a la caja» entra como ingreso «Ofrenda pro-templo» en Tesorería.' },
+    { en: 'b:Registrar aportes', titulo: 'Registrar aportes', texto: 'Anota de una vez lo que entregó cada comprometido en el mes. Los aportes quedan solo aquí: la ofrenda pro templo se lleva en un fondo aparte.' },
     { en: '.kpis', titulo: 'Cifras', texto: 'Comprometidos y compromiso mensual, lo recaudado en el mes y en el año, y cuánto de la cuota del préstamo cubren los compromisos.' },
     { en: 't:Mes a mes', titulo: 'Mes a mes', texto: 'Lo comprometido (barras claras) frente a lo que entregaron los comprometidos cada mes.' },
     { en: 'b:Préstamo', titulo: 'Préstamo', texto: 'Guarda el monto del préstamo, la cuota mensual y la cantidad de cuotas. Las cuotas pagadas se cuentan con los gastos «Cuota préstamo templo» de Tesorería.' },

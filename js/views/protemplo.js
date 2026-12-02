@@ -263,7 +263,7 @@ function aporteDelMes(ctx, c, mes, regs) {
   return modal({
     title: `${esc(c.nombre)} · ${esc(cap(mesLargo(mes)))}`,
     body: `<p class="muted">Compromiso de <b>${money(c.monto)}</b> al mes${ya ? ` · entregado ${money(ya)}${falta ? `, falta ${money(falta)}` : ' (completo)'}` : ''}.</p>
-      ${regs.length ? `<ul class="diezmo-regs">${regs.map((a) => `<li><span>${esc(fecha(a.fecha))}${a.medio ? ` · ${esc(a.medio)}` : ''}${a.movGeneralId ? ' <span class="tag tag-verde">En la caja</span>' : ''}${a.notas ? `<br><small class="muted">${esc(a.notas)}</small>` : ''}</span><b>${money(a.monto)}</b><button type="button" class="icon-btn sm" data-ed="${esc(a.id)}" title="Corregir">${icon('edit', 15)}</button><button type="button" class="icon-btn sm danger" data-del="${esc(a.id)}" title="Eliminar">${icon('trash', 15)}</button></li>`).join('')}</ul>` : ''}
+      ${regs.length ? `<ul class="diezmo-regs">${regs.map((a) => `<li><span>${esc(fecha(a.fecha))}${a.medio ? ` · ${esc(a.medio)}` : ''}${a.notas ? `<br><small class="muted">${esc(a.notas)}</small>` : ''}</span><b>${money(a.monto)}</b><button type="button" class="icon-btn sm" data-ed="${esc(a.id)}" title="Corregir">${icon('edit', 15)}</button><button type="button" class="icon-btn sm danger" data-del="${esc(a.id)}" title="Eliminar">${icon('trash', 15)}</button></li>`).join('')}</ul>` : ''}
       <div class="form-row">
         <label class="field"><span>Monto</span><input name="monto" inputmode="numeric" class="input-money" value="${(falta || c.monto).toLocaleString('es-CL')}" required></label>
         <label class="field"><span>Fecha de entrega</span><input type="date" name="fecha" value="${data.hoy}" max="${data.hoy}" required></label>
@@ -272,27 +272,26 @@ function aporteDelMes(ctx, c, mes, regs) {
         <label class="field"><span>Medio</span><select name="medio">${data.medios.map((x) => `<option ${x === 'Transferencia' ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
         <label class="field"><span>Notas (opcional)</span><input name="notas" maxlength="200"></label>
       </div>
-      <label class="check"><input type="checkbox" name="caja" checked> Sumar a la caja (ingreso «${CAT_TEMPLO}» en Tesorería)</label>
-      <p class="muted small">Si este aporte ya está dentro de la ofrenda pro templo registrada en un culto, desmarca «Sumar a la caja» para no contarlo dos veces.</p>`,
+      <p class="muted small">La ofrenda pro templo se lleva en un fondo aparte: los aportes no se suman a la caja de Tesorería.</p>`,
     submitLabel: 'Registrar aporte',
     onOpen(f) {
       formatoPesos(f.monto);
       f.querySelectorAll('[data-ed]').forEach((b) => b.addEventListener('click', () => {
         const a = regs.find((x) => x.id === b.dataset.ed);
         f.dataset.editId = a.id;
-        f.monto.value = Number(a.monto).toLocaleString('es-CL'); f.fecha.value = a.fecha; f.medio.value = a.medio || f.medio.value; f.notas.value = a.notas || ''; f.caja.checked = !!a.movGeneralId;
+        f.monto.value = Number(a.monto).toLocaleString('es-CL'); f.fecha.value = a.fecha; f.medio.value = a.medio || f.medio.value; f.notas.value = a.notas || '';
         f.querySelector('[type=submit]').textContent = 'Guardar corrección';
       }));
       f.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
         const a = regs.find((x) => x.id === b.dataset.del);
-        if (!(await confirmar(`Se eliminará el aporte de ${money(a.monto)}${a.movGeneralId ? ' y su ingreso en la caja' : ''}.`, { titulo: 'Eliminar aporte', boton: 'Eliminar', danger: true }))) return;
+        if (!(await confirmar(`Se eliminará el aporte de ${money(a.monto)}.`, { titulo: 'Eliminar aporte', boton: 'Eliminar', danger: true }))) return;
         try { await call('deleteAporteTemplo', { id: a.id }); toast('Aporte eliminado'); f.closest('.modal-wrap')?.querySelector('[data-close]')?.click(); await ctx.refresh(); } catch (e) { toast(e.message, 'err'); }
       }));
     },
     async onSubmit(f) {
       const d = formData(f);
       if (!(pesos(d.monto) > 0)) throw new Error('Ingresa el monto');
-      await call('saveAporteTemplo', { id: f.dataset.editId || undefined, compromisoId: c.id, mes, monto: pesos(d.monto), fecha: d.fecha, medio: d.medio, notas: d.notas, sumarACaja: f.caja.checked });
+      await call('saveAporteTemplo', { id: f.dataset.editId || undefined, compromisoId: c.id, mes, monto: pesos(d.monto), fecha: d.fecha, medio: d.medio, notas: d.notas });
       toast(f.dataset.editId ? 'Aporte corregido' : 'Aporte registrado');
       await ctx.refresh();
     }
@@ -314,8 +313,7 @@ function registrarLote(ctx, mes, vig, dado) {
       </div>
       <ul class="pt-lote">${lista.map((c) => `<li><span>${esc(c.nombre)}<small class="muted"> · ${money(c.monto)}${dado(c, mes) ? `, ya entregó ${money(dado(c, mes))}` : ''}</small></span><input name="m_${esc(c.id)}" inputmode="numeric" class="input-money" placeholder="0" aria-label="Monto de ${esc(c.nombre)}"></li>`).join('')}</ul>
       <div class="culto-total">Total: <strong data-total>$0</strong></div>
-      <label class="check"><input type="checkbox" name="caja" checked> Sumar a la caja (un ingreso «${CAT_TEMPLO}» por hermano)</label>
-      <p class="muted small">Si ya registraste la ofrenda pro templo del culto con estos sobres incluidos, desmarca «Sumar a la caja».</p>`,
+      <p class="muted small">La ofrenda pro templo se lleva en un fondo aparte: los aportes no se suman a la caja de Tesorería.</p>`,
     submitLabel: 'Registrar aportes',
     onOpen(f) {
       const ins = [...f.querySelectorAll('.pt-lote input')];
@@ -326,7 +324,7 @@ function registrarLote(ctx, mes, vig, dado) {
       const d = formData(f);
       const items = lista.map((c) => ({ compromisoId: c.id, mes, monto: pesos(d['m_' + c.id]) })).filter((x) => x.monto > 0);
       if (!items.length) throw new Error('Escribe al menos un monto');
-      const r = await call('saveAportesTemploLote', { items, fecha: d.fecha, medio: d.medio, mes, sumarACaja: f.caja.checked });
+      const r = await call('saveAportesTemploLote', { items, fecha: d.fecha, medio: d.medio, mes });
       toast(`${r.creados} aporte${r.creados === 1 ? '' : 's'} registrado${r.creados === 1 ? '' : 's'}`);
       await ctx.refresh();
     }
