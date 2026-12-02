@@ -281,7 +281,7 @@ function renderActividad(root, ctx, aid) {
           : x.movId ? `<div class="ins-pago"><span class="badge st-ok">${icon('check', 13)} Pagó ${money(x.pagoMonto)}</span><small class="muted">${fecha(x.fechaPago)}</small><button class="link-btn" data-anular="${x.id}">Anular</button></div>`
           : `<div class="ins-pago"><span class="badge st-obs">Pendiente${total ? ` · ${money(total)}` : ''}</span><button class="btn btn-soft-green btn-sm" data-pagar="${x.id}">${icon('down', 15)} Registrar pago</button></div>`;
         return `<li class="${adulto ? 'ins-carga' : ''}">
-          <div><b>${adulto ? '↳ ' : ''}${esc(nombreIns(x))}</b>${etiquetas}<button class="icon-btn sm" data-editar-ins="${x.id}" title="Niño, a cargo de… y nombre" aria-label="Editar inscrito">${icon('edit', 14)}</button>${sub ? `<br><small class="muted">${sub}</small>` : ''}</div>
+          <div><b>${adulto ? '↳ ' : ''}${esc(nombreIns(x))}</b>${etiquetas}<button class="icon-btn sm" data-editar-ins="${x.id}" title="Niño, cargas y nombre" aria-label="Editar inscrito">${icon('edit', 14)}</button>${!x.movId && !(adulto && adulto.movId) ? `<button class="icon-btn sm danger" data-quitar-ins="${x.id}" title="Quitar de la actividad" aria-label="Quitar a ${esc(nombreIns(x))} de la actividad">${icon('trash', 14)}</button>` : ''}${sub ? `<br><small class="muted">${sub}</small>` : ''}</div>
           ${pago}
         </li>`;
       }).join('')}</ul>` : emptyState('Aún no hay confirmados. Usa <b>Elegir miembros</b> o agrega a quien <b>no es miembro</b>.', 'users')}
@@ -330,6 +330,13 @@ function renderActividad(root, ctx, aid) {
       await call('saveInscripcionGeneral', { actividadId: a.id, id: x.id, nombre: x.miembroId ? '' : x.nombre, nino: x.nino === 'si', cargoDe: x.cargoDe || '', sinPartes: [...sin] });
       await ctx.refresh();
     } catch (e) { toast(e.message, 'err'); c.checked = !c.checked; c.disabled = false; }
+  }));
+  // quitar a un confirmado (miembro o no) que aún no pagó
+  root.querySelectorAll('[data-quitar-ins]').forEach((b) => b.addEventListener('click', async () => {
+    const x = r.ins.find((y) => y.id === b.dataset.quitarIns);
+    const nCar = nCargas(x) + cargasDe(r.ins, x).length;
+    if (!(await confirmar(`¿Quitar a <b>${esc(nombreIns(x))}</b> de la actividad${nCar ? ` (junto con sus cargas)` : ''}?`, { boton: 'Quitar', danger: true }))) return;
+    await accion('deleteInscripcionGeneral', { id: x.id }, 'Quitado de la actividad');
   }));
   root.querySelectorAll('[data-editar-ins]').forEach((b) => b.addEventListener('click', () => editarInscrito(ctx, a, r, r.ins.find((y) => y.id === b.dataset.editarIns), nombreIns)));
   root.querySelectorAll('[data-pagar]').forEach((b) => b.addEventListener('click', () => {
