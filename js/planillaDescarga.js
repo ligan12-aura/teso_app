@@ -68,7 +68,7 @@ function elegirContenido(data) {
   return modal({
     title: 'Descargar planilla',
     body: `<p class="muted">Elige qué incluir. Cada parte queda en sus propias hojas del mismo archivo Excel.</p>
-      <div class="desc-secciones">${SECCIONES.map(([k, t, d]) => `<label class="check desc-sec"><input type="checkbox" name="sec" value="${k}" ${previas.includes(k) && disponible(k) ? 'checked' : ''} ${disponible(k) ? '' : 'disabled'}> <span><b>${t}</b><br><small class="muted">${d}</small></span></label>`).join('')}</div>
+      <div class="desc-secciones">${SECCIONES.map(([k, t, d]) => `<label class="check desc-sec"><input type="checkbox" name="sec" value="${k}" ${previas.includes(k) && disponible(k) ? 'checked' : ''} ${disponible(k) ? '' : 'disabled'}> <span><b>${t}</b>${disponible(k) ? '' : ' <small class="muted">· sin datos todavía</small>'}<br><small class="muted">${d}</small></span></label>`).join('')}</div>
       <label class="field"><span>Año</span><select name="anio">${anios.map((y) => `<option ${y === actual ? 'selected' : ''}>${y}</option>`).join('')}</select><small class="hint">La ficha de miembros no depende del año.</small></label>`,
     submitLabel: 'Descargar',
     onSubmit: (f) => {

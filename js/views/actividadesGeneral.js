@@ -195,7 +195,7 @@ function editarActividad(ctx, a = null) {
         f.querySelector('[data-partes]').innerHTML = lista.length ? lista.map((pt) => {
           const on = marcadas.has(pt.id) ? marcadas.get(pt.id) : (elegidasIni.has(pt.id) || (!posiblesIni.has(pt.id) && pt.defecto));
           return `<li><label class="check"><input type="checkbox" data-parte="${pt.id}" ${on ? 'checked' : ''}> ${esc(pt.nombre)}</label><span class="muted">${money(precio(pt.tipo))}${nino(pt.tipo) !== null ? ` · niños ${nino(pt.tipo) ? money(nino(pt.tipo)) : 'gratis'}` : ''}</span></li>`;
-        }).join('') + (diasRango() > 15 ? `<li class="muted">${icon('alert', 14)} La actividad puede durar hasta 15 días.</li>` : '') : `<li class="muted">${f.hasta.value ? 'Marca qué incluye la actividad.' : 'Elige la fecha de término.'}</li>`;
+        }).join('') + (diasRango() > 15 ? `<li class="act-aviso">${icon('alert', 14)} La actividad puede durar hasta 15 días.</li>` : '') : `<li class="muted">${f.hasta.value ? 'Marca qué incluye la actividad.' : 'Elige la fecha de término.'}</li>`;
         f.querySelectorAll('[data-parte]').forEach((c) => c.addEventListener('change', () => { marcadas.set(c.dataset.parte, c.checked); total(); }));
         f.querySelector('[data-extras]').innerHTML = extras.map((x, i) => `<div class="form-row act-extra">
           <label class="field"><span>Otro cobro</span><input data-ex-nombre="${i}" maxlength="60" value="${esc(x.nombre || '')}" placeholder="Ej: Transporte"></label>
@@ -271,7 +271,7 @@ function renderActividad(root, ctx, aid) {
   ${cabecera('actividades', esc(a.nombre), `
     <button class="btn btn-ghost" data-editar>${icon('edit', 16)} Editar</button>
     <button class="btn btn-ghost danger-txt" data-eliminar>${icon('trash', 16)} Eliminar</button>`, true)}
-  <p class="act-meta"><span class="am-item">${icon('clock', 15)} ${cap(fecha(a.fecha))}</span><span class="am-item">Cuota <b>${esc(textoCuota(a))}</b></span><span class="am-item">${a.estado === 'cerrada' ? '<span class="badge st-open">Cerrada</span>' : '<span class="badge st-ok">Abierta</span>'}</span>${a.descripcion ? `<span class="am-desc muted">${esc(a.descripcion)}</span>` : ''}</p>
+  <p class="act-meta"><span class="am-item">${icon('clock', 15)} ${cap(fecha(a.fecha))}${a.fechaFin && a.fechaFin !== a.fecha ? ` al ${fecha(a.fechaFin)}` : ''}</span><span class="am-item">Cuota <b>${esc(textoCuota(a))}</b></span><span class="am-item">${a.estado === 'cerrada' ? '<span class="badge st-open">Cerrada</span>' : '<span class="badge st-ok">Abierta</span>'}</span>${a.descripcion ? `<span class="am-desc muted">${esc(a.descripcion)}</span>` : ''}</p>
   <section class="kpis kpis-4">
     <article class="kpi"><span class="kpi-label">${icon('users', 15)} Personas que van</span><strong class="kpi-value">${personasTot.total}</strong><span class="kpi-sub">${r.ins.length ? `${personasTot.adultos} adulto${personasTot.adultos === 1 ? '' : 's'}${personasTot.ninos ? ` · ${personasTot.ninos} niño${personasTot.ninos === 1 ? '' : 's'}` : ''} · ${r.ins.length} inscrito${r.ins.length === 1 ? '' : 's'}${personasTot.total > r.ins.length ? ` y ${personasTot.total - r.ins.length} carga${personasTot.total - r.ins.length === 1 ? '' : 's'}` : ''}` : 'aún no hay inscritos'}</span></article>
     <article class="kpi"><span class="kpi-label">${icon('checkCircle', 15)} Cuotas pagadas</span><strong class="kpi-value">${r.pagados} <small class="kpi-pct">de ${r.conCuota}</small></strong><span class="kpi-sub">recaudado ${money(r.cuotas)}${r.porCobrar ? ` · falta <b>${money(r.porCobrar)}</b>` : ''}</span></article>
@@ -603,7 +603,7 @@ function resumenAlojamiento(a, r) {
   return `<article class="card">
     <header class="card-head wrap"><div><h3>Resumen de alojamiento</h3><p class="muted">Personas que se quedan cada noche (inscritos y sus cargas), para saber cuánto pagar al lugar. Se actualiza al cambiar la asistencia por partes.</p></div>
       <button class="btn btn-ghost btn-sm" data-copiar-noches>${icon('file', 15)} Copiar resumen</button></header>
-    <div class="cocina-grid"><section class="cocina-grupo">
+    <div class="cocina-grid noches"><section class="cocina-grupo">
       <h4>Noches <span class="muted">· ${d.total} noche${d.total === 1 ? '' : 's'}-persona (${txtAdNi(d, ' · ')}) · ${money(d.valor)}</span></h4>
       <ul>${d.lista.map((x) => `<li><span>${esc(x.pt.nombre)}</span><b>${x.total}</b><span class="valor-parte">${money(valorParte(x))}</span><small class="muted">${txtAdNi(x, ' · ')}</small></li>`).join('')}</ul>
     </section></div>
