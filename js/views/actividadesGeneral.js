@@ -311,6 +311,7 @@ function renderActividad(root, ctx, aid) {
       </div>
     </article>
   </section>
+  ${resumenAlojamiento(a, r)}
   ${resumenCocina(a, r)}
   ${tablaPartes(a, r, ins, nombreIns)}`;
 
@@ -329,6 +330,11 @@ function renderActividad(root, ctx, aid) {
   // copiar el resumen de porciones (para mandarlo a quien cocina y hace las compras)
   root.querySelector('[data-copiar-cocina]')?.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(textoCocina(a, r)); toast('Resumen copiado: pégalo en WhatsApp o donde quieras'); }
+    catch { toast('No se pudo copiar. Mantén presionado el texto para copiarlo.', 'err'); }
+  });
+  // copiar el resumen de alojamiento (para coordinar y pagar al lugar)
+  root.querySelector('[data-copiar-noches]')?.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(textoAlojamiento(a, r)); toast('Resumen copiado: pégalo en WhatsApp o donde quieras'); }
     catch { toast('No se pudo copiar. Mantén presionado el texto para copiarlo.', 'err'); }
   });
   root.querySelectorAll('[data-asiste]').forEach((c) => c.addEventListener('change', async () => {
@@ -545,5 +551,33 @@ function textoCocina(a, r) {
     lineas.push('', `${g.titulo} (${g.total} porciones en total):`);
     g.lista.forEach((x) => lineas.push(`• ${x.pt.nombre}: ${x.total} (${x.adultos} adulto${x.adultos === 1 ? '' : 's'}${x.ninos ? `, ${x.ninos} niño${x.ninos === 1 ? '' : 's'}` : ''})`));
   });
+  return lineas.join('\n');
+}
+
+// ---------------- Resumen de alojamiento ----------------
+// Personas que duermen cada noche (inscritos y sus cargas, adultos y niños), para saber cuánto pagar al lugar
+function datosAlojamiento(a, r) {
+  const lista = partesDe(a).filter((pt) => pt.tipo === 'noche').map((pt) => ({ pt, ...porcionesDe(r, pt) }));
+  const sum = (k) => lista.reduce((s2, x) => s2 + x[k], 0);
+  return { lista, total: sum('total'), adultos: sum('adultos'), ninos: sum('ninos') };
+}
+const txtAdNi = (x, sep) => `${x.adultos} adulto${x.adultos === 1 ? '' : 's'}${x.ninos ? `${sep}${x.ninos} niño${x.ninos === 1 ? '' : 's'}` : ''}`;
+function resumenAlojamiento(a, r) {
+  const d = datosAlojamiento(a, r);
+  if (!d.lista.length) return '';
+  return `<article class="card">
+    <header class="card-head wrap"><div><h3>Resumen de alojamiento</h3><p class="muted">Personas que se quedan cada noche (inscritos y sus cargas), para saber cuánto pagar al lugar. Se actualiza al cambiar la asistencia por partes.</p></div>
+      <button class="btn btn-ghost btn-sm" data-copiar-noches>${icon('file', 15)} Copiar resumen</button></header>
+    <div class="cocina-grid"><section class="cocina-grupo">
+      <h4>Noches <span class="muted">· ${d.total} noche${d.total === 1 ? '' : 's'}-persona en total (${txtAdNi(d, ' · ')})</span></h4>
+      <ul>${d.lista.map((x) => `<li><span>${esc(x.pt.nombre)}</span><b>${x.total}</b><small class="muted">${txtAdNi(x, ' · ')}</small></li>`).join('')}</ul>
+    </section></div>
+  </article>`;
+}
+function textoAlojamiento(a, r) {
+  const d = datosAlojamiento(a, r);
+  const lineas = [`${a.nombre} · alojamiento`, ''];
+  d.lista.forEach((x) => lineas.push(`• ${x.pt.nombre}: ${x.total} persona${x.total === 1 ? '' : 's'} (${txtAdNi(x, ', ')})`));
+  lineas.push('', `Total: ${d.total} noche${d.total === 1 ? '' : 's'}-persona (${txtAdNi(d, ', ')})`);
   return lineas.join('\n');
 }
