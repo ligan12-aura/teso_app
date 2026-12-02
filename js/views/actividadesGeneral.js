@@ -545,11 +545,6 @@ function porcionesDe(r, pt) {
 // valor de las porciones o noches de una parte: adultos por su precio y niños por el precio de niños (si tiene)
 const precioNinoParte = (pt) => (pt.precioNino !== null && pt.precioNino !== undefined && pt.precioNino !== '' ? Number(pt.precioNino) || 0 : Number(pt.precio) || 0);
 const valorParte = (x) => x.adultos * (Number(x.pt.precio) || 0) + x.ninos * precioNinoParte(x.pt);
-const detalleValor = (x) => {
-  const pa = Number(x.pt.precio) || 0, pn = precioNinoParte(x.pt);
-  if (!x.ninos || pn === pa || !x.adultos) return `${x.total} × ${money(x.ninos && !x.adultos ? pn : pa)} = ${money(valorParte(x))}`;
-  return `${x.adultos} × ${money(pa)} + ${x.ninos} niño${x.ninos === 1 ? '' : 's'} × ${money(pn)} = ${money(valorParte(x))}`;
-};
 const tipoComida = (pt) => (COMIDAS.find(([k]) => k === pt.tipo) ? pt.tipo : '');
 function datosCocina(a, r) {
   const partes = partesDe(a).filter(tipoComida);
@@ -566,7 +561,7 @@ function resumenCocina(a, r) {
       <button class="btn btn-ghost btn-sm" data-copiar-cocina>${icon('file', 15)} Copiar resumen</button></header>
     <div class="cocina-grid">${grupos.map((g) => `<section class="cocina-grupo">
       <h4>${esc(g.titulo)} <span class="muted">· ${g.total} porciones · ${money(g.valor)}</span></h4>
-      <ul>${g.lista.map((x) => `<li><span>${esc(x.pt.nombre)}</span><b>${x.total}</b><small class="muted">${x.adultos} adulto${x.adultos === 1 ? '' : 's'}${x.ninos ? ` · ${x.ninos} niño${x.ninos === 1 ? '' : 's'}` : ''}</small><small class="valor-parte">${detalleValor(x)}</small></li>`).join('')}</ul>
+      <ul>${g.lista.map((x) => `<li><span>${esc(x.pt.nombre)}</span><b>${x.total}</b><span class="valor-parte">${money(valorParte(x))}</span><small class="muted">${x.adultos} adulto${x.adultos === 1 ? '' : 's'}${x.ninos ? ` · ${x.ninos} niño${x.ninos === 1 ? '' : 's'}` : ''}</small></li>`).join('')}</ul>
     </section>`).join('')}</div>
   </article>`;
 }
@@ -575,7 +570,7 @@ function textoCocina(a, r) {
   const lineas = [`${a.nombre} · porciones para la cocina`];
   grupos.forEach((g) => {
     lineas.push('', `${g.titulo} (${g.total} porciones · ${money(g.valor)}):`);
-    g.lista.forEach((x) => lineas.push(`• ${x.pt.nombre}: ${x.total} (${x.adultos} adulto${x.adultos === 1 ? '' : 's'}${x.ninos ? `, ${x.ninos} niño${x.ninos === 1 ? '' : 's'}` : ''}) · ${detalleValor(x)}`));
+    g.lista.forEach((x) => lineas.push(`• ${x.pt.nombre}: ${x.total} (${x.adultos} adulto${x.adultos === 1 ? '' : 's'}${x.ninos ? `, ${x.ninos} niño${x.ninos === 1 ? '' : 's'}` : ''}) · ${money(valorParte(x))}`));
   });
   return lineas.join('\n');
 }
@@ -596,14 +591,14 @@ function resumenAlojamiento(a, r) {
       <button class="btn btn-ghost btn-sm" data-copiar-noches>${icon('file', 15)} Copiar resumen</button></header>
     <div class="cocina-grid"><section class="cocina-grupo">
       <h4>Noches <span class="muted">· ${d.total} noche${d.total === 1 ? '' : 's'}-persona (${txtAdNi(d, ' · ')}) · ${money(d.valor)}</span></h4>
-      <ul>${d.lista.map((x) => `<li><span>${esc(x.pt.nombre)}</span><b>${x.total}</b><small class="muted">${txtAdNi(x, ' · ')}</small><small class="valor-parte">${detalleValor(x)}</small></li>`).join('')}</ul>
+      <ul>${d.lista.map((x) => `<li><span>${esc(x.pt.nombre)}</span><b>${x.total}</b><span class="valor-parte">${money(valorParte(x))}</span><small class="muted">${txtAdNi(x, ' · ')}</small></li>`).join('')}</ul>
     </section></div>
   </article>`;
 }
 function textoAlojamiento(a, r) {
   const d = datosAlojamiento(a, r);
   const lineas = [`${a.nombre} · alojamiento`, ''];
-  d.lista.forEach((x) => lineas.push(`• ${x.pt.nombre}: ${x.total} persona${x.total === 1 ? '' : 's'} (${txtAdNi(x, ', ')}) · ${detalleValor(x)}`));
+  d.lista.forEach((x) => lineas.push(`• ${x.pt.nombre}: ${x.total} persona${x.total === 1 ? '' : 's'} (${txtAdNi(x, ', ')}) · ${money(valorParte(x))}`));
   lineas.push('', `Total: ${d.total} noche${d.total === 1 ? '' : 's'}-persona (${txtAdNi(d, ', ')}) · ${money(d.valor)}`);
   return lineas.join('\n');
 }
