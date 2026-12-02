@@ -19,13 +19,14 @@ Aplicación web para la administración de la iglesia: la **tesorería general**
 
 ### Para el tesorero
 - **Inicio**: saldo de caja, ingresos/gastos del mes, flujo de 12 meses, de dónde viene y a dónde va el dinero, uso de fondos por ministerio y estado de rendiciones.
-- **Tesorería general**: libro de movimientos con saldo acumulado, filtros, búsqueda, comprobantes (solo fotos o PDF), el botón **“Registrar culto”** (las ofrendas de un culto de una vez) y **“A ministerio”** (dinero extra para un ministerio, además de su ítem).
+- **Tesorería general**: libro de movimientos con saldo acumulado, filtros, búsqueda, comprobantes (solo fotos o PDF), buscador de categorías al registrar, el botón **“Registrar culto”** (las ofrendas de un culto de una vez) y **“A ministerio”** (dinero extra para un ministerio, además de su ítem). Tarjeta **Presupuesto por tipo de gasto** (mes y acumulado del año, según el presupuesto de la iglesia).
+- **Actividades de la iglesia** (pestaña de Tesorería): de un día con cuota única (y cuota de niños opcional) o de **varios días con cobro por partes** (noches, comidas y otros cobros, hasta 15 días). Confirmados miembros y no miembros, **cargas** (adultos y niños a cargo de un miembro, sin escribir sus nombres), asistencia por partes, pagos que entran a la caja y resúmenes de alojamiento y de cocina para copiar a WhatsApp.
 - **Ministerios**: tarjeta por ministerio con saldo, % usado, tendencia de gastos y estados.
 - **Rendiciones**: revisa, **aprueba u observa**, y **transfiere el ítem del mes siguiente** (individual o todos los aprobados de una vez). La transferencia crea automáticamente el egreso en tesorería general y el ingreso en el ministerio.
-- **Diezmos**: registro por hermano y mes, estadística, constancia, **puntualidad del diezmo** y reportes personales por WhatsApp (con el número de destino a la vista y confirmación de los celulares que cambió otra persona).
-- **Pro templo**: hermanos comprometidos con un monto mensual para el préstamo del templo, sus aportes mes a mes, atrasos y cuánto cubren de la cuota.
-- **Configuración**: ministerios, ítems mensuales, presupuesto, usuarios, saldo inicial de caja e **historial de cambios** (quién modificó qué y cuándo).
-- **Descargar Excel** (.xlsx) con todo en cualquier momento.
+- **Diezmos**: registro por hermano y mes, estadística, constancia, **puntualidad del diezmo** y reportes personales por WhatsApp (con el número de destino a la vista y confirmación de los celulares que cambió otra persona). Los matrimonios diezman juntos en una fila o, con la casilla «Diezman juntos como matrimonio» desmarcada, por separado.
+- **Pro templo**: comprometidos (miembros o no) con un monto mensual para el préstamo del templo, sus aportes mes a mes, atrasos, cuánto cubren de la cuota y **recordatorio por WhatsApp** a los atrasados. Es un **fondo aparte**: los aportes no se suman a la caja de la tesorería.
+- **Configuración**: ministerios, ítems mensuales, presupuesto general, **presupuesto por tipo de gasto** (monto mensual de cada ítem, solo informativo), usuarios, saldo inicial de caja e **historial de cambios** (quién modificó qué y cuándo).
+- **Descargar planilla** (.xlsx): se elige el contenido (Tesorería, Diezmos, Pro templo, Actividades, Miembros) y el año; cada parte queda en sus propias hojas.
 
 ### Flujo mensual
 ```
@@ -35,14 +36,17 @@ El sistema no permite transferir el ítem si la rendición del mes anterior no e
 
 ---
 
-## Arquitectura (gratis, todo en Google)
+## Arquitectura (gratis)
 
 | Parte | Tecnología | Costo |
 |---|---|---|
 | Página web | HTML/CSS/JS sin compilación, publicada en **GitHub Pages** | Gratis |
-| Servidor / API | **Google Apps Script** (`backend/Api.js` + `backend/Core.js`) | Gratis |
-| Base de datos | **Google Sheets** (se abre o descarga como Excel, se actualiza sola) | Gratis |
-| Boletas | Carpeta **privada** de Google Drive (solo la API las entrega) | Gratis |
+| Servidor / API | Desde el 23-11-2026, la función **`api` de Supabase** (`supabase/functions/api/`), que corre `backend/Core.js` | Plan gratis |
+| Base de datos | **Supabase** (Postgres) | Plan gratis |
+| Boletas | Almacenamiento **privado** de Supabase (solo la API las entrega) | Plan gratis |
+| Respaldo | **Google Sheets**: cada noche Google Apps Script copia los datos a la planilla (solo para mirar) | Gratis |
+
+> La instalación con Google Apps Script descrita abajo es la original; hoy Apps Script solo hace el respaldo nocturno.
 
 La lógica de negocio (`backend/Core.js`) es la **misma** en el servidor y en el modo demo, así que lo que pruebas en la demo es exactamente lo que ocurrirá en producción. Los permisos se validan en el servidor: un líder no puede ver ni modificar datos de otros ministerios ni de la tesorería general.
 
@@ -92,10 +96,18 @@ Hazlo con la **cuenta de Google de la iglesia / tesorería** (será la dueña de
 **Configuración → Importar Excel**: elige el libro “Entradas y salidas” (una hoja por mes, ej. “Enero 2026”). La app clasifica cada línea por tipo de gasto, compara los totales con los del libro y no duplica lo ya importado. El archivo se lee en el navegador y no se sube a GitHub (la carpeta `EXCELS/` está excluida).
 
 ### Tipos de gasto
-Personal y remuneraciones · Servicios básicos · Templo y mantención · Vehículo · Aportes y cooperación · Ministerios y educación · Ayuda social · Actividades y administración. Se definen en `GRUPOS` dentro de `backend/Core.js`.
+Ordenados igual que el presupuesto de la iglesia: Administración · Evangelismo · Misiones · Enseñanza · Adoración · Servicio · Compañerismo o comunión · Inversiones · Asignación a ministerios · Otros gastos, cada uno con sus ítems. Se definen en `GRUPOS` dentro de `backend/Core.js`. El monto mensual de cada ítem (presupuesto por tipo) se guarda en la configuración (Configuración → Presupuesto), no en el código.
 
 ### Actualizar el servidor después de un cambio
-Con [clasp](https://github.com/google/clasp) (`npm i -g @google/clasp`, `clasp login`, y la API de Apps Script activada en https://script.google.com/home/usersettings). El archivo `.clasp.json` (no se sube a GitHub) apunta al proyecto y usa `backend/` como carpeta:
+**Servidor en Supabase (el actual):** después de cambiar `backend/Core.js`, cópialo a la función y publícala:
+```bash
+node scripts/supabase-core.mjs
+```
+```bash
+npx supabase functions deploy api --no-verify-jwt --project-ref <REF_DEL_PROYECTO>
+```
+
+**Respaldo en Google Apps Script** (solo si cambian sus archivos), con [clasp](https://github.com/google/clasp) (`npm i -g @google/clasp`, `clasp login`, y la API de Apps Script activada en https://script.google.com/home/usersettings). El archivo `.clasp.json` (no se sube a GitHub) apunta al proyecto y usa `backend/` como carpeta:
 ```bash
 clasp push --force
 ```
@@ -121,8 +133,11 @@ js/app.js             Login, menú y navegación
 js/api.js             Conexión con el servidor (o modo demo)
 js/demo.js            Modo demo + datos de ejemplo
 js/calc.js            Cálculos (saldos, resúmenes)
-js/export.js          Descarga a Excel
-js/views/*.js         Pantallas
+js/export.js          Respaldo completo a Excel
+js/planilla*.js       Planilla descargable (tesorería, diezmos, pro templo, actividades, miembros)
+js/guia.js            Guía paso a paso (botón «Guía»)
+js/views/*.js         Pantallas (js/views/ayuda.js: Guía de uso)
 backend/Core.js       Lógica de negocio compartida
-backend/Api.js        Servidor Google Apps Script (Sheets + Drive)
+backend/Api.js        Google Apps Script (respaldo a la planilla)
+supabase/functions/api/  Servidor actual (función de Supabase)
 ```

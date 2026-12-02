@@ -56,7 +56,7 @@ const TEMAS = {
       <h4>Registrar los ingresos de un culto</h4>
       ${pasos(`Presiona ${btn('church', 'Registrar culto')}.`, 'Elige la fecha y el medio (efectivo, transferencia…).', 'Escribe lo recaudado en ofrendas, ofrenda misionera y pro-templo (los diezmos se registran en el apartado Diezmos). Los que queden vacíos no se registran.', 'Presiona <b>Registrar ingresos</b>. Se crea un ingreso por cada monto.')}
       <h4>Registrar otro ingreso o un gasto</h4>
-      ${pasos(`Presiona ${btn('plus', 'Ingreso')} o ${btn('plus', 'Gasto')}.`, 'Completa monto, fecha, categoría y descripción. Si la categoría no está en la lista, elige <b>Otra…</b> y escríbela.', 'Opcional: adjunta el comprobante. Se aceptan solo fotos (JPG, PNG, WEBP, HEIC) o PDF.')}
+      ${pasos(`Presiona ${btn('plus', 'Ingreso')} o ${btn('plus', 'Gasto')}.`, 'Completa monto, fecha, categoría y descripción. Para encontrar la categoría rápido, escribe en el buscador que está sobre la lista (por ejemplo “luz” o “misiones”): quedan solo las que coinciden y, si queda una, se elige sola. Si no está, elige <b>Otra…</b> y escríbela.', 'Opcional: adjunta el comprobante. Se aceptan solo fotos (JPG, PNG, WEBP, HEIC) o PDF.')}
       <h4>Buscar y revisar</h4>
       <ul class="hp-list">
         <li>Cambia entre <b>Mes</b> y <b>Año</b> para ver un período más largo.</li>
@@ -76,23 +76,29 @@ const TEMAS = {
         <li><b>Compañerismo o comunión:</b> celebraciones, paseo, regalos de Navidad, reconocimientos, cocina y refrigerios.</li>
         <li><b>Inversiones:</b> equipamiento y la <b>cuota del préstamo del templo</b> (con ella el apartado Pro templo cuenta las cuotas pagadas).</li>
         <li><b>Asignación a ministerios:</b> los ítems transferidos a los ministerios (se registran solos).</li>
+        <li><b>Otros gastos:</b> lo que no calza en ningún ítem.</li>
       </ul>
       <p>La tarjeta <b>Gastos por tipo</b> muestra cuánto se gastó en cada uno; toca un tipo para filtrar el libro. Arriba, la franja de <b>presupuesto</b> muestra cuánto queda disponible en el mes.</p>
+      <h4>Presupuesto por tipo de gasto</h4>
+      <p>Si en <b>Configuración → Presupuesto</b> se escribió el monto mensual de cada ítem del presupuesto de la iglesia, aparece la tarjeta <b>Presupuesto por tipo de gasto</b>: para cada tipo, lo presupuestado y lo gastado en el mes elegido y en lo acumulado del año (de enero a ese mes), con una barra que se pone ámbar cerca del 90 % y roja si se pasa. Toca un tipo para ver sus ítems.</p>
+      ${tip('Es solo para seguimiento: el límite que la app hace cumplir sigue siendo el <b>presupuesto mensual</b> de la tesorería (la franja de arriba).')}
       <h4>Actividades de la iglesia</h4>
       <p>En la pestaña <b>Actividades</b> (arriba, junto a Movimientos) se crean las actividades de la iglesia: aniversario, retiro, venta… Igual que en los ministerios:</p>
-      ${pasos(`Presiona ${btn('plus', 'Nueva actividad')} y elige <b>Un día · cuota única</b> (fecha y cuota por persona; 0 = sin cuota; si quieres, otra cuota para los niños) o <b>Varios días · cobro por partes</b> (ver abajo).`, `Con ${btn('users', 'Elegir miembros')} marca a los <b>miembros</b> que participan y, al lado de cada uno, cuántos <b>adultos y niños van a su cargo</b> (hijos, cónyuge…): no hace falta escribir sus nombres y su cuota se suma a la del responsable. Quien no es miembro se agrega con ${btn('plus', 'No miembro')}, solo con su nombre.`, `Cuando alguien paga, presiona <b>Registrar pago</b>: entra como ingreso “Actividades” de la tesorería general con esa fecha. Si fue un error, usa <b>Anular</b>.`, `Registra sus gastos (y otros ingresos) con ${btn('camera', 'Gasto')} u <b>Otro ingreso</b> dentro de la actividad, o desde el libro eligiendo la actividad en el formulario. La actividad muestra entradas, salidas y su resultado.`)}
+      ${pasos(`Presiona ${btn('plus', 'Nueva actividad')} y elige <b>Un día · cuota única</b> (fecha y cuota por persona; 0 = sin cuota) o <b>Varios días · cobro por partes</b> (ver abajo). En una actividad de un día, marca <b>Los niños tienen otra cuota</b> si pagan distinto (0 = gratis); si no la marcas, los niños pagan lo mismo que un adulto.`, `Con ${btn('users', 'Elegir miembros')} marca a los <b>miembros</b> que participan y, al lado de cada uno, cuántos <b>adultos y niños van a su cargo</b> (hijos, cónyuge…): no hace falta escribir sus nombres. Las cargas pagan lo mismo que el responsable (los niños, con su precio de niños) y su cuota se suma a la de él. Quien no es miembro se agrega con ${btn('plus', 'No miembro')}, solo con su nombre (no puede tener cargas).`, `Con el ${icon('edit', 13)} lápiz de cada inscrito marcas si es niño o cambias sus cargas; con el ${icon('trash', 13)} basurero lo quitas de la actividad. A quien ya pagó no se le cambian las cargas ni se le quita: primero anula su pago.`, `Cuando alguien paga, presiona <b>Registrar pago</b>: la app propone la cuota total (con la de sus cargas) y entra como ingreso “Actividades” de la tesorería general con esa fecha. Si fue un error, usa <b>Anular</b>. Quien no tiene nada que pagar aparece como <b>Sin cuota</b>.`, `Registra sus gastos (y otros ingresos) con ${btn('camera', 'Gasto')} u <b>Otro ingreso</b> dentro de la actividad, o desde el libro eligiendo la actividad en el formulario. La actividad muestra entradas, salidas y su resultado.`)}
+      <p>Arriba, <b>Personas que van</b> cuenta a los inscritos y sus cargas (adultos y niños), y <b>Cuotas pagadas</b> muestra cuántos pagaron y cuánto falta por cobrar.</p>
       <h4>Actividades de varios días (paseo, retiro, campamento)</h4>
-      <p>Al crearla elige <b>Varios días · cobro por partes</b>, las fechas <b>desde</b> y <b>hasta</b> (máximo 15 días) y qué incluye: noches, desayuno, almuerzo, cena y otros cobros (transporte, polera…), cada uno con su precio y, si quieres, otro precio para niños (vacío = igual que un adulto; 0 = gratis). Se generan las partes de cada día: el primer día solo cena y noche, el último solo desayuno y almuerzo; puedes marcar o quitar las que quieras.</p>
-      <ul>
-        <li><b>Asistencia por partes:</b> cada inscrito queda en todas las partes; quítale las que no use y su cuota se calcula sola, junto con la de sus cargas. Usa el buscador para encontrar a alguien. No se puede cambiar a quien ya pagó (anula el pago primero), y quien ya pagó no queda en las partes que agregues después.</li>
-        <li><b>Resumen de alojamiento:</b> cuántas personas duermen cada noche (adultos y niños, con cargas) y su valor, para saber cuánto pagar al lugar.</li>
-        <li><b>Resumen para la cocina:</b> las porciones de cada desayuno, almuerzo y cena, con su valor. Con <b>Copiar resumen</b> lo pegas en WhatsApp para quien cocina o hace las compras.</li>
-        <li>Arriba, <b>Personas que van</b> suma a los inscritos y sus cargas.</li>
+      <p>Al crearla elige <b>Varios días · cobro por partes</b>, las fechas <b>desde</b> y <b>hasta</b> (máximo 15 días) y qué incluye: alojamiento por noche, desayuno, almuerzo y cena, cada uno con su <b>precio</b> y, en la columna <b>Niños</b>, otro precio para niños (vacío = igual que un adulto; 0 = gratis). Con <b>Agregar otro cobro</b> sumas algo que se cobra una vez (transporte, polera…). La app arma las partes de cada día y deja marcadas las de siempre (el primer día, cena y noche; el último, desayuno y almuerzo); marca o quita las que correspondan.</p>
+      <ul class="hp-list">
+        <li><b>Asistencia por partes:</b> una fila por inscrito y una columna por parte. Cada uno queda en todas las partes marcadas; quítale las que no use y su cuota se calcula sola, junto con la de sus cargas. Usa el buscador para encontrar a alguien. Abajo, la fila <b>Van</b> dice cuántas personas van a cada parte.</li>
+        <li><b>Quien ya pagó:</b> no se le cambian las partes (anula el pago primero) y no queda inscrito en las partes que agregues después, por ejemplo al alargar las fechas. Si la actividad cambió después del pago, junto a su nombre aparece <b>Falta $X</b> o <b>Pagó $X de más</b>: anula el pago y regístralo de nuevo por el monto correcto.</li>
+        <li><b>Resumen de alojamiento</b> (si incluye noches): cuántas personas duermen cada noche (adultos y niños, con cargas) y su valor, para saber cuánto pagar al lugar.</li>
+        <li><b>Resumen para la cocina</b> (si incluye comidas): las porciones de cada desayuno, almuerzo y cena, con su valor. Con <b>Copiar resumen</b> lo pegas en WhatsApp para quien cocina o hace las compras.</li>
       </ul>
+      ${tip('Los dos resúmenes se actualizan solos al cambiar la asistencia por partes. En la planilla descargable, la hoja <b>Actividades</b> trae los inscritos, sus cargas, las partes de cada uno y los pagos.')}
       <h4>Entregar dinero extra a un ministerio</h4>
       ${pasos(`Presiona ${btn('transfer', 'A ministerio')}.`, 'Elige el ministerio, el monto, la fecha, el medio y, si quieres, el motivo (por ejemplo, “apoyo para el campamento”).', 'Presiona <b>Registrar transferencia</b>. Queda como <b>gasto</b> aquí (cuenta para el presupuesto del mes) y como <b>ingreso “Aporte de tesorería”</b> en la caja del ministerio.')}
       ${tip(`Para el ítem mensual usa el botón <b>Ítem</b> del ministerio, no este. Si te equivocas, anula la transferencia con el ${icon('trash', 13)} basurero del movimiento: se borran el gasto y el ingreso del ministerio. No se puede registrar ni anular en un mes cuya rendición del ministerio ya fue enviada o aprobada, ni en un ministerio que tú lideras.`)}
-      ${tip(`Los movimientos con ${icon('lock', 13)} son transferencias de ítems a ministerios, diezmos, cuotas de actividades o aportes de la ofrenda pro templo. No se editan aquí: se corrigen desde el ministerio, el apartado Diezmos, la actividad o el apartado Pro templo.`, 'warn')}`
+      ${tip(`Los movimientos con ${icon('lock', 13)} son transferencias de ítems a ministerios, diezmos o cuotas de actividades. No se editan aquí: se corrigen desde el ministerio, el apartado Diezmos o la actividad. Los aportes de los comprometidos pro templo no aparecen en el libro: se llevan en un fondo aparte, en el apartado Pro templo (si quedan ingresos antiguos de esos aportes, se quitan desde ahí con <b>Quitarlos de la caja</b>).`, 'warn')}`
     },
     {
       id: 'ministerios', titulo: 'Ministerios', ico: 'grid', html: `
@@ -133,6 +139,7 @@ const TEMAS = {
       <h4>Categorías (solo hermanos activos y habilitados para diezmar)</h4>
       <p>En la ficha de cada miembro se indica si está <b>habilitado para diezmar</b>. Los no habilitados (por ejemplo, estudiantes o quienes no tienen ingresos) no se cuentan en la estadística ni aparecen en la tabla por hermano; si igual dan un diezmo, se registra y suma al total del mes. Al habilitar a alguien se guarda la fecha (<b>Habilitado desde</b>): cuenta en el análisis desde ese mes; antes, como no habilitado.</p>
       <p><b>💍 Matrimonios:</b> en la tabla por hermano aparecen en una sola fila. En el gráfico de categorías y en el promedio cuentan como 2 hermanos.</p>
+      <p><b>Matrimonio que diezma por separado:</b> si cada uno entrega su propio diezmo, en la ficha de Miembros desmarca <b>Diezman juntos como matrimonio</b>. Siguen como cónyuges, pero en Diezmos, en la puntualidad y en los reportes por WhatsApp aparece cada uno en su fila y cada uno registra su diezmo. Si tenían diezmos registrados como matrimonio, a cada uno se le cuenta <b>la mitad</b> (en su fila, su constancia y su reporte); el total del mes no cambia.</p>
       <ul class="hp-list">
         <li><span class="badge st-ok">Constante</span> diezmó en al menos el 80% de los meses transcurridos del año.</li>
         <li><span class="badge st-obs">Irregular</span> diezmó algunos meses. Si lleva 2 o más meses sin diezmar se indica bajo su nombre.</li>
@@ -161,11 +168,15 @@ const TEMAS = {
       id: 'protemplo', titulo: 'Pro templo', ico: 'church', html: `
       <p>Control de los hermanos que se <b>comprometieron a ofrendar un monto cada mes</b> para pagar el préstamo de la ampliación del templo. Lo ven solo el administrador, el tesorero y el pastor. Está en el menú (en el celular, en «Más» → Pro templo).</p>
       <h4>Agregar un comprometido</h4>
-      ${pasos(`Presiona ${btn('plus', 'Nuevo comprometido')}.`, 'Escribe el nombre en el buscador y elige al hermano de la lista. Si el compromiso es del <b>matrimonio</b>, marca la casilla (el cónyuge debe estar en su ficha).', 'Escribe el <b>monto mensual</b> y <b>desde</b> qué mes se comprometió.', 'Presiona <b>Agregar</b>.')}
+      ${pasos(`Presiona ${btn('plus', 'Nuevo comprometido')}.`, 'Escribe el nombre en el buscador y elige al hermano de la lista. Si el compromiso es del <b>matrimonio</b>, marca la casilla (el cónyuge debe estar en su ficha). Si quien se comprometió <b>no es miembro</b> de la iglesia, marca <b>No es miembro de la iglesia</b> y escribe solo su nombre.', 'Escribe el <b>monto mensual</b> y <b>desde</b> qué mes se comprometió.', 'Presiona <b>Agregar</b>.')}
       ${tip('Para cambiar el monto o terminar un compromiso, toca el nombre del hermano en la tabla. Desmarca <b>Compromiso vigente</b> e indica <b>hasta</b> qué mes. Un compromiso con aportes no se elimina: se marca terminado, así se conserva lo que entregó.')}
       <h4>Registrar lo que entregaron</h4>
       ${pasos(`Un hermano: toca su celda en el mes (o su nombre en “Sin completar”). Escribe el monto, la fecha de entrega y el medio, y presiona <b>Registrar aporte</b>.`, `Varios a la vez (por ejemplo, los sobres del domingo): elige el mes arriba y presiona ${btn('plus', 'Registrar aportes')}. Escribe lo de cada hermano y deja en blanco a quien no entregó.`)}
       ${tip('La ofrenda pro templo se lleva en un <b>fondo aparte</b>: los aportes quedan solo en este apartado y no se suman a la caja de Tesorería.')}
+      ${tip('Si antes se sumaron aportes a la caja, el administrador y el tesorero ven un aviso con cuántos son y su monto. Con <b>Quitarlos de la caja</b> salen de la tesorería general; los aportes siguen registrados aquí.', 'warn')}
+      <h4>Recordatorio por WhatsApp</h4>
+      ${pasos(`Presiona ${btn('send', 'Recordatorio por WhatsApp')}. Se muestran los comprometidos <b>atrasados</b>, con cuánto deben y de qué meses; con <b>Todos los vigentes</b> ves también a los que están al día.`, 'Con <b>Ver</b> revisas el mensaje de cada uno. Puedes cambiar el texto en <b>Editar el mensaje</b> (usa {nombre}, {monto} y {pendiente}); a un matrimonio se le escribe en plural.', 'Presiona <b>Enviar</b>: se abre WhatsApp con el mensaje listo para mandarlo desde tu teléfono, y el botón queda como “Enviado” este mes.')}
+      ${tip('Cuando Meta apruebe la plantilla del recordatorio, el envío será automático desde el WhatsApp de la iglesia (con <b>Enviar a todos los de la lista</b>) y solo a los atrasados. Quien no es miembro no tiene celular registrado, así que no se le puede enviar.')}
       <h4>Cómo leer la tabla</h4>
       <ul class="hp-list">
         <li>Una fila por comprometido y una columna por mes: <b>verde</b> = completo, <b>ámbar</b> = entregó una parte, <b>rojo</b> = mes vencido sin aporte. Los meses fuera del compromiso se ven rayados.</li>
@@ -187,7 +198,7 @@ const TEMAS = {
         <li><b>Inactivo año a año:</b> en la ficha, en “Años en que estuvo inactivo”, marca los años en que dejó de venir. Por ejemplo, Juan estuvo activo en 2025, en 2026 dejó de ir y en 2027 volvió: marca solo <b>2026</b>. Ese año no cuenta en la constancia de sus diezmos ni como activo; los demás años, sí. Si marcas el año en curso, aparece como “Inactivo en 2026”. Al volver a poner Activo a alguien que estaba inactivo, la ficha propone marcar los años en que estuvo alejado.</li>
         <li><b>Tercera edad:</b> en un miembro activo, marca “Activo con condición de tercera edad”. Se ve la etiqueta en la lista (filtro “Tercera edad”) y en la asistencia no se le marcan ausencias: no aparece como irregular ni con faltas seguidas.</li>
         <li><b>Ficha:</b> fecha de nacimiento, celular, correo, domicilio, notas y <b>cónyuge</b>. ${btn('edit', '')} abre la ficha. Si la secretaría o un líder cambia un celular, tesorería debe confirmarlo en Reportes por WhatsApp antes de enviarle su resumen.</li>
-        <li><b>💍 Matrimonio:</b> al elegir el cónyuge, ambos quedan unidos. Al registrar diezmos, el matrimonio aparece en una sola fila y su diezmo cuenta para los dos hermanos.</li>
+        <li><b>💍 Matrimonio:</b> al elegir el cónyuge, ambos quedan unidos. Al registrar diezmos, el matrimonio aparece en una sola fila y su diezmo cuenta para los dos hermanos. Si cada uno diezma por su cuenta, desmarca <b>Diezman juntos como matrimonio</b> (la casilla aparece al elegir el cónyuge): en la lista se ve “diezman por separado” y en Diezmos aparecen cada uno en su fila.</li>
         <li><b>Ficha incompleta:</b> filtra a quienes les falta algún dato, para ir completándolos.</li>
         <li><b>Cumpleaños del mes:</b> aparecen arriba los hermanos activos que cumplen años este mes.</li>
         <li><b>Importar listado:</b> carga un Excel con los nombres en la primera columna; quienes digan “alejado/a” quedan inactivos.</li>
@@ -224,6 +235,7 @@ const TEMAS = {
       ${tip('Si un líder olvida su contraseña, edita su usuario y escribe una nueva contraseña temporal.')}
       <h4>Presupuesto</h4>
       <p>Define el <b>presupuesto mensual de la tesorería general</b>: el máximo para todos los gastos de cada mes, incluidos los ítems de los ministerios. Si un gasto o una transferencia lo supera, la app no lo deja registrar; para autorizarlo hay que subir el presupuesto. Al cambiarlo eliges <b>desde qué mes rige</b>: los meses anteriores conservan el presupuesto que tenían, y en el historial se ve cada cambio (los futuros aparecen como “programado” y se pueden quitar). En la misma pantalla se fijan, por separado, el <b>ítem mensual</b> de cada ministerio (lo que se le transfiere; la transferencia no puede superarlo) y su <b>presupuesto mensual</b> (lo máximo que puede gastar en el mes). Solo el administrador, el tesorero y el pastor pueden cambiar estos montos.</p>
+      <p>Más abajo, en <b>Presupuesto por tipo de gasto</b>, escribe el <b>monto mensual de cada ítem</b> según el presupuesto de la iglesia (Administración, Evangelismo, Misiones…). Se suman por tipo y en total; si la suma no coincide con el presupuesto mensual general, la app lo avisa. Con estos montos, Tesorería muestra la tarjeta del mismo nombre y la planilla descargable trae la hoja <b>Presupuesto por tipo</b>. Es informativo: no bloquea gastos.</p>
       <h4>Importar historial</h4>
       <p>Carga el historial desde una <b>planilla tipo</b> (la misma que descarga la página, de la tesorería general o de un ministerio) o desde el libro antiguo de entradas y salidas. La app muestra un resumen antes de importar y no duplica lo que ya existe.</p>
       <h4>General</h4>
@@ -237,7 +249,15 @@ const TEMAS = {
       id: 'excel', titulo: 'Excel y respaldo', ico: 'sheet', html: `
       <ul class="hp-list">
         <li><b>Planilla de respaldo:</b> cada noche se copian todos los datos a la planilla de Google, que queda solo para mirar (lo que se cambie directo ahí no llega a la página). La pestaña <b>Resumen</b> calcula totales por mes sola.</li>
-        <li><b>Descargar planilla:</b> el botón ${btn('download', 'Descargar planilla')} del menú genera la planilla de la tesorería general del año elegido, con los datos al día: resumen con saldos y presupuesto, flujo de caja por categoría y mes, y todos los movimientos. Dentro de cada ministerio hay un botón igual con su planilla. Las fórmulas siguen funcionando si agregas filas en Excel.</li>
+        <li><b>Descargar planilla:</b> el botón ${btn('download', 'Descargar planilla')} del menú pregunta <b>qué incluir</b> y de qué <b>año</b>, y arma un solo Excel con los datos al día. Cada parte queda en sus propias hojas:
+          <ul>
+            <li><b>Tesorería general:</b> resumen con saldos y presupuesto, flujo de caja por categoría y mes, todos los movimientos y el presupuesto por tipo de gasto.</li>
+            <li><b>Diezmos:</b> control por hermano y mes, y el detalle de cada diezmo.</li>
+            <li><b>Ofrenda pro templo:</b> comprometidos, aportes por mes y atrasos.</li>
+            <li><b>Actividades de la iglesia:</b> inscritos, cargas, partes a las que va cada uno y pagos.</li>
+            <li><b>Miembros:</b> la ficha de todos los miembros (no depende del año). Tiene datos personales: compártela con cuidado.</li>
+          </ul>
+          Lo que aún no tiene datos aparece atenuado con “sin datos todavía”. La app recuerda lo que elegiste la última vez. Dentro de cada ministerio hay un botón igual con la planilla de ese ministerio. Las fórmulas siguen funcionando si agregas filas en Excel.</li>
         <li><b>Respaldo completo:</b> en Configuración → General puedes descargar todos los datos en bruto (.xlsx).</li>
         <li><b>Boletas y comprobantes:</b> se guardan en un espacio privado del servidor, ordenados por ministerio y mes; solo los ve quien tiene permiso.</li>
       </ul>
@@ -392,7 +412,8 @@ export function abrirAyuda(rol, ruta = '', { conActividades = false } = {}) {
   const partes = String(ruta).split('/');
   const sub = partes.find((x) => ['integrantes', 'asistencia', 'actividades', 'actividad'].includes(x));
   // la asistencia dentro de un ministerio se explica en el tema de integrantes y actividades
-  const clave = sub === 'asistencia' && partes[0] !== 'asistencia' ? 'actividades' : RUTA_A_TEMA[sub] || RUTA_A_TEMA[partes[0]] || partes[0];
+  // las actividades de la tesorería general (#/general/actividades) se explican en el tema Tesorería general
+  const clave = partes[0] === 'general' ? 'general' : sub === 'asistencia' && partes[0] !== 'asistencia' ? 'actividades' : RUTA_A_TEMA[sub] || RUTA_A_TEMA[partes[0]] || partes[0];
   const base = RUTA_A_TEMA[partes[0]];
   let actual = temas.find((t) => t.id === clave) ? clave : temas.find((t) => t.id === base) ? base : temas[0].id;
   return modal({
