@@ -337,6 +337,19 @@ function renderActividad(root, ctx, aid) {
     try { await navigator.clipboard.writeText(textoAlojamiento(a, r)); toast('Resumen copiado: pégalo en WhatsApp o donde quieras'); }
     catch { toast('No se pudo copiar. Mantén presionado el texto para copiarlo.', 'err'); }
   });
+  // buscador de la asistencia por partes
+  const buscarP = root.querySelector('[data-buscar-partes]');
+  if (buscarP) {
+    const filtrar = () => {
+      const q = buscarP.value;
+      buscaPartes = { id: a.id, q };
+      const filas = [...root.querySelectorAll('.act-grid-partes tbody tr')];
+      filas.forEach((tr) => { tr.hidden = !!q && !coincide(tr.dataset.nombre, q); });
+      root.querySelector('[data-sin-resultados]').hidden = !q || filas.some((tr) => !tr.hidden);
+    };
+    buscarP.addEventListener('input', filtrar);
+    if (buscarP.value) filtrar();
+  }
   root.querySelectorAll('[data-asiste]').forEach((c) => c.addEventListener('change', async () => {
     const x = r.ins.find((y) => y.id === c.dataset.asiste);
     const sin = new Set(String(x.sinPartes || '').split(',').filter(Boolean));
@@ -493,17 +506,22 @@ function editarInscrito(ctx, a, r, x, nombreIns) {
 
 // Tabla de asistencia de una actividad de varios días: una fila por inscrito y una columna por parte,
 // con el total de cada uno y, abajo, cuántos van a cada parte (para saber comidas y camas)
+// lo buscado en la asistencia por partes (se mantiene al marcar, porque la página se vuelve a dibujar)
+let buscaPartes = { id: '', q: '' };
 function tablaPartes(a, r, ins, nombreIns) {
   const partes = partesDe(a);
+  const q = buscaPartes.id === a.id ? buscaPartes.q : '';
   if (!partes.length) return '';
   const porId = Object.fromEntries(r.ins.map((x) => [x.id, x]));
   const bloqueado = (x) => !!(x.movId || (x.cargoDe && porId[x.cargoDe]?.movId));
   const corto = (pt) => pt.nombre.replace(/^(Desayuno|Almuerzo|Cena|Noche) /, (m, t) => ({ Desayuno: 'Des.', Almuerzo: 'Alm.', Cena: 'Cena', Noche: 'Noche' }[t] + ' '));
   return `<article class="card">
     <header class="card-head"><div><h3>Asistencia por partes</h3><p class="muted">Marca a qué partes va cada persona: su cuota se calcula sola. No se puede cambiar a quien ya pagó (anula el pago primero).</p></div></header>
-    ${ins.length ? `<div class="table-wrap"><table class="table act-grid-partes">
+    ${ins.length ? `<div class="pick-tools"><div class="search">${icon('search', 16)}<input type="search" placeholder="Buscar inscrito…" value="${esc(q)}" data-buscar-partes aria-label="Buscar inscrito"></div></div>
+    <p class="muted small" data-sin-resultados hidden>Nadie coincide con la búsqueda.</p>
+    <div class="table-wrap"><table class="table act-grid-partes">
       <thead><tr><th>Inscrito</th>${partes.map((pt) => `<th class="num" title="${esc(pt.nombre)} · ${money(pt.precio)}">${esc(corto(pt))}<br><small class="muted">${money(pt.precio)}</small></th>`).join('')}<th class="num">Cuota</th></tr></thead>
-      <tbody>${ins.map((x) => `<tr class="${x.cargoDe ? 'ins-carga' : ''}">
+      <tbody>${ins.map((x) => `<tr class="${x.cargoDe ? 'ins-carga' : ''}" data-nombre="${esc(sinTildes(nombreIns(x)))}">
         <td>${x.cargoDe ? '↳ ' : ''}${esc(nombreIns(x))}${x.nino === 'si' ? ' <span class="tag tag-ambar">Niño</span>' : ''}${nCargas(x) ? `<br><small class="muted">+ ${esc(textoCargas(x))} a su cargo</small>` : ''}</td>
         ${partes.map((pt) => `<td class="num"><input type="checkbox" data-asiste="${x.id}" data-parte="${esc(pt.id)}" ${asiste(x, pt) ? 'checked' : ''} ${bloqueado(x) ? 'disabled' : ''} aria-label="${esc(nombreIns(x))}: ${esc(pt.nombre)}"></td>`).join('')}
         <td class="num strong">${money(cuotaPersona(a, x) + cuotaCargas(a, x))}</td></tr>`).join('')}</tbody>
