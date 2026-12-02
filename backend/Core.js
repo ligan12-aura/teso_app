@@ -30,8 +30,8 @@ var TesoCore = (function () {
     Integrantes: ['id', 'ministerioId', 'nombre', 'celular', 'email', 'fechaNacimiento', 'miembroId', 'notas', 'activo', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'miembroId2', 'nombre2'],
     // Actividades con cuota de un ministerio (o de la tesorería general si ministerioId está vacío) y sus inscritos.
     // En las de la tesorería general los inscritos son miembros (miembroId); en las de un ministerio, integrantes.
-    Actividades: ['id', 'ministerioId', 'nombre', 'fecha', 'cuota', 'descripcion', 'estado', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
-    Inscripciones: ['id', 'actividadId', 'integranteId', 'pagoMonto', 'fechaPago', 'movId', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'miembroId'],
+    Actividades: ['id', 'ministerioId', 'nombre', 'fecha', 'cuota', 'descripcion', 'estado', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'cuotaNinos', 'ninosDistinta'],
+    Inscripciones: ['id', 'actividadId', 'integranteId', 'pagoMonto', 'fechaPago', 'movId', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'miembroId', 'nombre', 'nino', 'cargoDe'],
     // Asistencia: una fila por reunión (culto, escuela dominical u otra actividad) con los presentes
     // en una sola celda: "m:<miembro>,i:<integrante>,v:<visita>"
     Asistencias: ['id', 'fecha', 'actividad', 'notas', 'presentes', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor'],
@@ -48,7 +48,7 @@ var TesoCore = (function () {
     CompromisosTemplo: ['id', 'miembroId', 'conyugeId', 'monto', 'desde', 'hasta', 'notas', 'activo', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor', 'nombre'],
     AportesTemplo: ['id', 'compromisoId', 'miembroId', 'conyugeId', 'mes', 'fecha', 'monto', 'medio', 'notas', 'movGeneralId', 'creadoPor', 'creadoEn', 'actualizadoEn', 'actualizadoPor']
   };
-  var NUMERIC = { monto: 1, itemMensual: 1, presupuestoMensual: 1, cuota: 1, pagoMonto: 1 };
+  var NUMERIC = { monto: 1, itemMensual: 1, presupuestoMensual: 1, cuota: 1, pagoMonto: 1, cuotaNinos: 1 };
   var BOOL = { activo: 1, debeCambiarPass: 1 };
 
   // Tipos de gasto/ingreso de la tesorería general: cada grupo reúne varias categorías
@@ -1354,10 +1354,14 @@ var TesoCore = (function () {
       if (p.fecha > tope) throw TesoError('La fecha de la actividad es demasiado lejana (máximo dos años hacia adelante)');
       var cuota = Math.round(Number(p.cuota) || 0);
       if (cuota < 0 || cuota > MAX_MONTO) throw TesoError('Cuota inválida');
+      // niños: pagan la cuota de adulto, salvo que la actividad tenga otra cuota para ellos (0 = gratis)
+      var ninosDistinta = general && (toBool(p.ninosDistinta) || p.ninosDistinta === 'si') ? 'si' : '';
+      var cuotaNinos = ninosDistinta ? Math.round(Number(p.cuotaNinos) || 0) : 0;
+      if (cuotaNinos < 0 || cuotaNinos > MAX_MONTO) throw TesoError('Cuota de niños inválida');
       var now = env.now();
       var d = {
         ministerioId: m.id, nombre: nombre, fecha: p.fecha, cuota: cuota, descripcion: String(p.descripcion || '').trim().slice(0, 300),
-        estado: p.estado === 'cerrada' ? 'cerrada' : 'abierta', actualizadoEn: now
+        estado: p.estado === 'cerrada' ? 'cerrada' : 'abierta', ninosDistinta: ninosDistinta, cuotaNinos: cuotaNinos, actualizadoEn: now
       };
       if (actual) return update('Actividades', actual.id, d);
       return insert('Actividades', Object.assign(d, { id: uid(), creadoPor: user.id, creadoEn: now }));
@@ -1400,13 +1404,17 @@ var TesoCore = (function () {
       var ids = {};
       (p.miembroIds || []).forEach(function (id) { ids[String(id)] = 1; });
       Object.keys(ids).forEach(function (id) { if (!find('Miembros', id)) throw TesoError('Hay un miembro que ya no está en el registro'); });
-      var existentes = all('Inscripciones').filter(function (x) { return x.actividadId === a.id; });
+      var todos = all('Inscripciones').filter(function (x) { return x.actividadId === a.id; });
+      var existentes = todos.filter(function (x) { return x.miembroId; });
       var pagadoFuera = existentes.filter(function (x) { return !ids[x.miembroId] && x.movId; })[0];
       if (pagadoFuera) { var mb = find('Miembros', pagadoFuera.miembroId); throw TesoError((mb ? mb.nombre : 'Un miembro') + ' ya pagó su cuota: anula el pago antes de quitarlo de la actividad.'); }
       var ya = {};
       existentes.forEach(function (x) {
         ya[x.miembroId] = 1;
-        if (!ids[x.miembroId]) remove('Inscripciones', x.id);
+        if (!ids[x.miembroId]) {
+          remove('Inscripciones', x.id);
+          todos.forEach(function (h) { if (h.cargoDe === x.id) update('Inscripciones', h.id, { cargoDe: '', actualizadoEn: env.now() }); });
+        }
       });
       var now = env.now();
       var nuevos = Object.keys(ids).filter(function (id) { return !ya[id]; }).map(function (id) {
@@ -1423,9 +1431,12 @@ var TesoCore = (function () {
       var a = actividadDe(user, ins.actividadId);
       if (ins.movId) throw TesoError('Ya tiene su cuota pagada. Si hubo un error, anula el pago y regístralo de nuevo.');
       if (!a.ministerioId) {
+        if (ins.cargoDe) throw TesoError('Esta persona está a cargo de un adulto: su cuota se paga junto con la de ese adulto.');
         var mbG = find('Miembros', ins.miembroId);
-        var montoG = p.monto === undefined || p.monto === '' ? a.cuota : p.monto;
-        var dg = datosGeneral({ tipo: 'ingreso', fecha: p.fecha, monto: montoG, medio: p.medio || 'Efectivo', categoria: CUOTA_GENERAL, descripcion: 'Cuota ' + a.nombre + (mbG ? ' · ' + mbG.nombre : '') });
+        var cargas = all('Inscripciones').filter(function (h) { return h.actividadId === a.id && h.cargoDe === ins.id; });
+        var montoG = p.monto === undefined || p.monto === '' ? cuotaTotalInscripcion(a, ins) : p.monto;
+        var nomG = mbG ? mbG.nombre : (ins.nombre || '');
+        var dg = datosGeneral({ tipo: 'ingreso', fecha: p.fecha, monto: montoG, medio: p.medio || 'Efectivo', categoria: CUOTA_GENERAL, descripcion: 'Cuota ' + a.nombre + (nomG ? ' · ' + nomG : '') + (cargas.length ? ' (+' + cargas.length + ' a su cargo)' : '') });
         var nowG = env.now();
         var movG = insert('MovimientosGenerales', Object.assign(dg, { id: uid(), archivoId: '', origen: 'cuota', refId: ins.id, actividadId: a.id, creadoPor: user.id, creadoEn: nowG, actualizadoEn: nowG }));
         return update('Inscripciones', ins.id, { pagoMonto: dg.monto, fechaPago: dg.fecha, movId: movG.id, actualizadoEn: nowG });
@@ -1441,6 +1452,56 @@ var TesoCore = (function () {
         id: uid(), ministerioId: a.ministerioId, mes: mes, archivoId: '', origen: 'cuota', refId: ins.id, creadoPor: user.id, creadoEn: now, actualizadoEn: now, actividadId: a.id
       }));
       return update('Inscripciones', ins.id, { pagoMonto: d.monto, fechaPago: d.fecha, movId: mov.id, actualizadoEn: now });
+    }
+    // cuota de una persona en una actividad general (niño: cuota de niños si la actividad la tiene) y la de sus cargas
+    function cuotaPersona(a, ins) { return ins.nino === 'si' && a.ninosDistinta === 'si' ? (a.cuotaNinos || 0) : (a.cuota || 0); }
+    function cuotaTotalInscripcion(a, ins) {
+      return cuotaPersona(a, ins) + all('Inscripciones').filter(function (h) { return h.actividadId === a.id && h.cargoDe === ins.id; })
+        .reduce(function (s, h) { return s + cuotaPersona(a, h); }, 0);
+    }
+    // Inscrito en una actividad de la tesorería general: alguien que no es miembro (solo el nombre), si es niño
+    // y a cargo de qué adulto inscrito (su cuota se suma a la de ese adulto)
+    function saveInscripcionGeneral(user, p) {
+      var a = actividadDe(user, p.actividadId);
+      if (a.ministerioId) throw TesoError('Solo en las actividades de la tesorería general');
+      var actual = p.id ? find('Inscripciones', p.id) : null;
+      if (p.id && (!actual || actual.actividadId !== a.id)) throw TesoError('Inscripción no encontrada');
+      var nombre = String(p.nombre || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (!actual && !nombre) throw TesoError('Escribe el nombre');
+      if (actual && !actual.miembroId && !nombre) throw TesoError('Escribe el nombre');
+      var nino = toBool(p.nino) || p.nino === 'si' ? 'si' : '';
+      var cargoDe = String(p.cargoDe || '');
+      var mismos = all('Inscripciones').filter(function (x) { return x.actividadId === a.id; });
+      if (cargoDe) {
+        var adulto = mismos.filter(function (x) { return x.id === cargoDe; })[0];
+        if (!adulto) throw TesoError('El adulto elegido no está inscrito en la actividad');
+        if (actual && adulto.id === actual.id) throw TesoError('Una persona no puede quedar a su propio cargo');
+        if (adulto.cargoDe) throw TesoError('Elige a un adulto que no esté a cargo de otra persona');
+        if (adulto.movId) throw TesoError('Ese adulto ya pagó su cuota: anula su pago antes de agregarle cargas');
+        if (actual && mismos.some(function (x) { return x.cargoDe === actual.id; })) throw TesoError('Esta persona tiene cargas a su nombre: no puede quedar a cargo de otro');
+      }
+      if (actual && actual.movId && (cargoDe || nino !== String(actual.nino || ''))) throw TesoError('Ya pagó su cuota: anula el pago antes de cambiar si es niño o quién lo tiene a cargo');
+      if (actual && actual.cargoDe && actual.cargoDe !== cargoDe) {
+        var antes = mismos.filter(function (x) { return x.id === actual.cargoDe; })[0];
+        if (antes && antes.movId) throw TesoError('El adulto que lo tenía a cargo ya pagó: anula ese pago antes de cambiarlo');
+      }
+      var now = env.now();
+      var d = { nino: nino, cargoDe: cargoDe, actualizadoEn: now };
+      if (!actual || !actual.miembroId) d.nombre = nombre;
+      if (actual) return update('Inscripciones', actual.id, d);
+      return insert('Inscripciones', Object.assign(d, { id: uid(), actividadId: a.id, integranteId: '', miembroId: '', pagoMonto: 0, fechaPago: '', movId: '', creadoEn: now }));
+    }
+    function deleteInscripcionGeneral(user, p) {
+      var ins = find('Inscripciones', p.id);
+      if (!ins) throw TesoError('Inscripción no encontrada');
+      var a = actividadDe(user, ins.actividadId);
+      if (a.ministerioId) throw TesoError('Solo en las actividades de la tesorería general');
+      if (ins.movId) throw TesoError('Ya pagó su cuota: anula el pago antes de quitarlo');
+      var adulto = ins.cargoDe ? find('Inscripciones', ins.cargoDe) : null;
+      if (adulto && adulto.movId) throw TesoError('El adulto que lo tiene a cargo ya pagó: anula ese pago antes de quitarlo');
+      all('Inscripciones').forEach(function (h) { if (h.cargoDe === ins.id) update('Inscripciones', h.id, { cargoDe: '', actualizadoEn: env.now() }); });
+      remove('Inscripciones', ins.id);
+      return { id: ins.id };
     }
     function anularPagoCuota(user, p) {
       var ins = find('Inscripciones', p.inscripcionId);
@@ -2836,6 +2897,8 @@ var TesoCore = (function () {
       setConfirmados: { fn: setConfirmados, role: CON_MINISTERIO, write: true },
       registrarPagoCuota: { fn: registrarPagoCuota, role: CON_MINISTERIO, write: true },
       anularPagoCuota: { fn: anularPagoCuota, role: CON_MINISTERIO, write: true },
+      saveInscripcionGeneral: { fn: saveInscripcionGeneral, role: T, write: true },
+      deleteInscripcionGeneral: { fn: deleteInscripcionGeneral, role: T, write: true },
       saveMinisterio: { fn: saveMinisterio, role: T, write: true },
       saveUsuario: { fn: saveUsuario, role: T, write: true },
       deleteUsuario: { fn: deleteUsuario, role: T, write: true },
