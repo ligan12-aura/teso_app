@@ -427,7 +427,7 @@ function elegirConfirmados(ctx, a, r) {
         cajas.forEach((c) => { c.closest('li').querySelector('.pick-cargas').hidden = !c.checked; });
         const marcados = cajas.filter((c) => c.checked);
         const cargas = marcados.reduce((s, c) => s + (+f.querySelector(`[data-c-ad="${c.value}"]`).value || 0) + (+f.querySelector(`[data-c-ni="${c.value}"]`).value || 0), 0);
-        f.querySelector('[data-cuenta]').textContent = `${marcados.length} confirmado${marcados.length === 1 ? '' : 's'}${cargas ? ` · ${cargas} carga${cargas === 1 ? '' : 's'} (${marcados.length + cargas} personas en total)` : ''}`;
+        f.querySelector('[data-cuenta]').textContent = `${marcados.length} confirmado${marcados.length === 1 ? '' : 's'}${cargas ? ` · ${cargas} carga${cargas === 1 ? '' : 's'} (${marcados.length + cargas} personas entre los miembros elegidos y sus cargas; quienes no son miembros se suman aparte)` : ''}`;
       };
       f.querySelectorAll('[data-c-ad], [data-c-ni]').forEach((i) => i.addEventListener('input', contar));
       cajas.forEach((c) => c.addEventListener('change', contar)); contar();
