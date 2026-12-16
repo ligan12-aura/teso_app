@@ -1365,7 +1365,7 @@ var TesoCore = (function () {
         fechaFin = isDate(p.fechaFin) ? p.fechaFin : '';
         if (fechaFin && fechaFin < p.fecha) throw TesoError('La fecha de término debe ser igual o posterior a la de inicio');
         if (fechaFin && fechaFin > tope) throw TesoError('La fecha de término es demasiado lejana');
-        if (p.partes.length > 80) throw TesoError('Demasiadas partes (máximo 80): la actividad puede durar hasta 15 días');
+        if (p.partes.length > 90) throw TesoError('Demasiadas partes (máximo 90): la actividad puede durar hasta 15 días');
         var vistos = {};
         var partes = p.partes.map(function (x, i) {
           var id = String(x.id || ('p' + i)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || ('p' + i);
@@ -1508,6 +1508,13 @@ var TesoCore = (function () {
     }
     // cuota de una persona en una actividad general (niño: cuota de niños si la actividad la tiene) y la de sus cargas
     function partesDe(a) { try { var l = JSON.parse(a.partes || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+    // "por el día (sin alojar)": se cobra cada día solo a quien no aloja, o sea, a quien no duerme ahí ni la noche
+    // anterior ni la de ese mismo día (misma regla que seCobra en js/views/actividadesGeneral.js)
+    function alojaEnDia(partes, sin, dia) {
+      var antes = new Date(dia + 'T12:00:00Z'); antes.setUTCDate(antes.getUTCDate() - 1);
+      var previa = antes.toISOString().slice(0, 10);
+      return partes.some(function (x) { return x.tipo === 'noche' && (x.fecha === dia || x.fecha === previa) && sin.indexOf(x.id) < 0; });
+    }
     function cuotaPersona(a, ins) {
       var partes = partesDe(a);
       if (partes.length) {
@@ -1515,6 +1522,7 @@ var TesoCore = (function () {
         var sin = String(ins.sinPartes || '').split(',');
         return partes.reduce(function (s, x) {
           if (sin.indexOf(x.id) >= 0) return s;
+          if (x.tipo === 'dia' && x.fecha && alojaEnDia(partes, sin, x.fecha)) return s;
           return s + (ins.nino === 'si' && x.precioNino !== null && x.precioNino !== undefined ? x.precioNino : x.precio);
         }, 0);
       }

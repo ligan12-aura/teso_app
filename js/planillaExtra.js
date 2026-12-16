@@ -3,7 +3,7 @@
 import { C, PESOS, PESOS_OSCURO, FUENTE, fill, abajo, banda, encabezado, MESES_C } from './planilla.js';
 import { esEspecial, diezmanJuntos, montoPara, resumenDiezmos, CATEG_DIEZMO } from './views/diezmos.js';
 import { edad, estadoCivilTexto, aniosInactivo } from './views/miembros.js';
-import { partesDe, asiste, cuotaPersona, cuotaTotal, nCargas, textoCargas } from './views/actividadesGeneral.js';
+import { partesDe, asiste, seCobra, cuotaPersona, cuotaTotal, nCargas, textoCargas } from './views/actividadesGeneral.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const fechaXL = (s) => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
@@ -164,7 +164,7 @@ export function hojaActividades(wb, data, anio) {
       const row = ws.getRow(r++);
       const adulto = x.cargoDe && insId[x.cargoDe];
       const vals = [(adulto ? '   ↳ ' : '') + nombre(x), x.nino === 'si' ? 'Sí' : '', adulto ? 'a cargo de ' + nombre(adulto) : nCargas(x) ? '+ ' + textoCargas(x) : '',
-        ...(partes.length ? partes.map((pt) => (asiste(x, pt) ? '✓' : '')) : [cuotaPersona(a, x)]),
+        ...(partes.length ? partes.map((pt) => (seCobra(partes, x, pt) ? '✓' : pt.tipo === 'dia' && asiste(x, pt) ? 'aloja' : '')) : [cuotaPersona(a, x)]),
         adulto ? '' : cuotaTotal(a, ins, x),
         x.movId ? x.pagoMonto : adulto ? (adulto.movId ? 'pagado con ' : 'lo paga ') + nombre(adulto).split(' ')[0] : 'Pendiente'];
       row.values = vals;
@@ -179,7 +179,7 @@ export function hojaActividades(wb, data, anio) {
     });
     if (partes.length) {
       const row = ws.getRow(r++);
-      row.values = ['Van (con cargas)', '', '', ...partes.map((pt) => ins.filter((x) => asiste(x, pt)).reduce((s, x) => s + 1 + nCargas(x), 0)), '', ''];
+      row.values = ['Van (con cargas)', '', '', ...partes.map((pt) => ins.filter((x) => seCobra(partes, x, pt)).reduce((s, x) => s + 1 + nCargas(x), 0)), '', ''];
       for (let i = 1; i <= 5 + partes.length; i++) { const c = row.getCell(i); c.font = { name: FUENTE, size: 10, bold: true, color: { argb: C.navy } }; c.fill = fill(C.goldSoft); c.alignment = { horizontal: i > 3 ? 'center' : 'left' }; }
     }
     r++;

@@ -12,10 +12,14 @@ export const actividadesGenerales = (data) => (data.actividades || []).filter((a
 // actividad de varios días: partes (noches, comidas u otros cobros) y a cuáles asiste cada inscrito
 export const partesDe = (a) => { try { const l = JSON.parse(a.partes || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } };
 export const asiste = (x, parte) => !String(x.sinPartes || '').split(',').includes(parte.id);
+// "Por el día (sin alojar)": se cobra cada día solo a quien no aloja, o sea, a quien no duerme ahí ni la noche
+// anterior ni la de ese mismo día (misma regla que alojaEnDia en backend/Core.js)
+export const alojaEnDia = (partes, x, dia) => { const previa = sumarDia(dia, -1); return partes.some((pt) => pt.tipo === 'noche' && (pt.fecha === dia || pt.fecha === previa) && asiste(x, pt)); };
+export const seCobra = (partes, x, pt) => asiste(x, pt) && !(pt.tipo === 'dia' && pt.fecha && alojaEnDia(partes, x, pt.fecha));
 const precioParte = (x, parte) => (x.nino === 'si' && parte.precioNino !== null && parte.precioNino !== undefined ? parte.precioNino : parte.precio);
 export const cuotaPersona = (a, x) => {
   const partes = partesDe(a);
-  if (partes.length) return partes.filter((pt) => asiste(x, pt)).reduce((s, pt) => s + precioParte(x, pt), 0);
+  if (partes.length) return partes.filter((pt) => seCobra(partes, x, pt)).reduce((s, pt) => s + precioParte(x, pt), 0);
   return x.nino === 'si' && a.ninosDistinta === 'si' ? (a.cuotaNinos || 0) : (a.cuota || 0);
 };
 export const cargasDe = (ins, x) => ins.filter((h) => h.cargoDe === x.id);
@@ -29,7 +33,7 @@ export const cuotaCargas = (a, x) => (Number(x.cargasAdultos) || 0) * cuotaPerso
 export const cuotaTotal = (a, ins, x) => cuotaPersona(a, x) + cuotaCargas(a, x) + cargasDe(ins, x).reduce((s, h) => s + cuotaPersona(a, h), 0);
 export const textoCuota = (a) => {
   const partes = partesDe(a);
-  if (partes.length) return `por partes (${partes.length}) · completo ${money(partes.reduce((s, pt) => s + pt.precio, 0))}`;
+  if (partes.length) return `por partes (${partes.length}) · completo ${money(cuotaPersona(a, {}))}${partes.some((pt) => pt.tipo === 'dia') && partes.some((pt) => pt.tipo === 'noche') ? ` · sin alojar ${money(partes.find((pt) => pt.tipo === 'dia').precio)} por día` : ''}`;
   return (a.cuota ? `${money(a.cuota)} por persona` : 'sin cuota') + (a.ninosDistinta === 'si' ? ` · niños ${a.cuotaNinos ? money(a.cuotaNinos) : 'gratis'}` : '');
 };
 
@@ -102,7 +106,7 @@ function renderLista(root, ctx) {
 
 // ---------------- Crear / editar actividad ----------------
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-const TIPOS_PARTE = [['noche', 'Alojamiento (por noche)', 'Noche'], ['desayuno', 'Desayuno', 'Desayuno'], ['almuerzo', 'Almuerzo', 'Almuerzo'], ['cena', 'Cena', 'Cena']];
+const TIPOS_PARTE = [['noche', 'Alojamiento (por noche)', 'Noche'], ['dia', 'Por el día (quien no aloja)', 'Por el día'], ['desayuno', 'Desayuno', 'Desayuno'], ['almuerzo', 'Almuerzo', 'Almuerzo'], ['cena', 'Cena', 'Cena']];
 const diaTxt = (f) => { const d = new Date(f + 'T12:00:00'); return `${DIAS[d.getDay()]} ${d.getDate()}`; };
 const sumarDia = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 // todas las partes posibles del rango (y cuáles van marcadas al principio): el primer día solo cena y noche,
@@ -115,6 +119,7 @@ function partesPosibles(desde, hasta, tipos) {
   dias.forEach((f, i) => {
     const primero = i === 0, ultimo = i === dias.length - 1, unDia = dias.length === 1;
     const pon = (tipo, defecto) => { if (tipos.includes(tipo)) { const t = TIPOS_PARTE.find(([k]) => k === tipo); out.push({ id: `${tipo}-${f}`, tipo, fecha: f, nombre: `${t[2]} ${diaTxt(f)}`, defecto }); } };
+    pon('dia', true);
     pon('desayuno', unDia || !primero);
     pon('almuerzo', unDia || !primero);
     pon('cena', unDia || !ultimo);
@@ -162,7 +167,7 @@ function editarActividad(ctx, a = null) {
             <td class="num"><input class="pres-input" data-precio="${k}" inputmode="numeric" placeholder="0" value="${fmt(precioTipo[k])}"></td>
             <td class="num"><input class="pres-input" data-nino="${k}" inputmode="numeric" placeholder="igual" value="${fmt(ninoTipo[k])}"></td></tr>`).join('')}
         </tbody></table>
-        <p class="muted small">En "Niños" deja vacío si pagan lo mismo; 0 = gratis.</p>
+        <p class="muted small">En "Niños" deja vacío si pagan lo mismo; 0 = gratis. "Por el día" se cobra cada día solo a quien no duerme en el lugar; a quien aloja no se le suma.</p>
         <h4 class="act-sub">Partes de la actividad</h4>
         <p class="muted small">Marca las que corresponden (por ejemplo, si el primer día se llega en la tarde, sin almuerzo). Cada inscrito queda con todas las marcadas y después le quitas las que no use. Quien ya pagó no queda inscrito en las partes que agregues después.</p>
         <ul class="act-partes" data-partes></ul>
@@ -213,9 +218,12 @@ function editarActividad(ctx, a = null) {
       const elegidas = () => posibles().filter((pt) => f.querySelector(`[data-parte="${pt.id}"]`)?.checked)
         .map((pt) => ({ id: pt.id, tipo: pt.tipo, fecha: pt.fecha, nombre: pt.nombre, precio: precio(pt.tipo), precioNino: nino(pt.tipo) }));
       const total = () => {
-        const t = elegidas().reduce((s, pt) => s + pt.precio, 0) + extras.reduce((s, x) => s + (x.precio || 0), 0);
-        const n = elegidas().length + extras.length;
-        f.querySelector('[data-total]').innerHTML = n ? `Actividad completa por persona: <b>${money(t)}</b> (${n} parte${n === 1 ? '' : 's'})` : '';
+        const el = elegidas(), ex = extras.reduce((s, x) => s + (x.precio || 0), 0);
+        const suma = (x) => el.filter((pt) => seCobra(el, x, pt)).reduce((s, pt) => s + pt.precio, 0) + ex;
+        const noches = el.filter((pt) => pt.tipo === 'noche'), n = el.length + extras.length;
+        f.querySelector('[data-total]').innerHTML = !n ? '' : noches.length && el.some((pt) => pt.tipo === 'dia')
+          ? `Actividad completa por persona: <b>${money(suma({}))}</b> alojando · <b>${money(suma({ sinPartes: noches.map((pt) => pt.id).join(',') }))}</b> sin alojar`
+          : `Actividad completa por persona: <b>${money(suma({}))}</b> (${n} parte${n === 1 ? '' : 's'})`;
       };
       f._partes = () => [...elegidas(), ...extras.filter((x) => String(x.nombre || '').trim()).map((x, i) => ({ id: x.id || `otro-${Date.now().toString(36)}-${i}`, tipo: 'otro', nombre: x.nombre, precio: x.precio || 0, precioNino: x.precioNino ?? null }))];
       f.querySelector('[data-extra]').addEventListener('click', () => { extras.push({ nombre: '', precio: 0, precioNino: null }); pintar(); });
@@ -528,18 +536,18 @@ function tablaPartes(a, r, ins, nombreIns) {
   if (!partes.length) return '';
   const porId = Object.fromEntries(r.ins.map((x) => [x.id, x]));
   const bloqueado = (x) => !!(x.movId || (x.cargoDe && porId[x.cargoDe]?.movId));
-  const corto = (pt) => pt.nombre.replace(/^(Desayuno|Almuerzo|Cena|Noche) /, (m, t) => ({ Desayuno: 'Des.', Almuerzo: 'Alm.', Cena: 'Cena', Noche: 'Noche' }[t] + ' '));
+  const corto = (pt) => pt.nombre.replace(/^(Desayuno|Almuerzo|Cena|Noche|Por el día) /, (m, t) => ({ 'Por el día': 'Día', Desayuno: 'Des.', Almuerzo: 'Alm.', Cena: 'Cena', Noche: 'Noche' }[t] + ' '));
   return `<article class="card">
-    <header class="card-head"><div><h3>Asistencia por partes</h3><p class="muted">Marca a qué partes va cada persona: su cuota se calcula sola. No se puede cambiar a quien ya pagó (anula el pago primero).</p></div></header>
+    <header class="card-head"><div><h3>Asistencia por partes</h3><p class="muted">Marca a qué partes va cada persona: su cuota se calcula sola.${partes.some((pt) => pt.tipo === 'dia') ? ' Al quitarle las noches a alguien se le cobra por el día; desmarca los días que no vaya.' : ''} No se puede cambiar a quien ya pagó (anula el pago primero).</p></div></header>
     ${ins.length ? `<div class="pick-tools"><div class="search">${icon('search', 16)}<input type="search" placeholder="Buscar inscrito…" value="${esc(q)}" data-buscar-partes aria-label="Buscar inscrito"></div></div>
     <p class="muted small" data-sin-resultados hidden>Nadie coincide con la búsqueda.</p>
     <div class="table-wrap"><table class="table act-grid-partes">
       <thead><tr><th>Inscrito</th>${partes.map((pt) => `<th class="num" title="${esc(pt.nombre)} · ${money(pt.precio)}">${esc(corto(pt))}<br><small class="muted">${money(pt.precio)}</small></th>`).join('')}<th class="num">Cuota</th></tr></thead>
       <tbody>${ins.map((x) => `<tr class="${x.cargoDe ? 'ins-carga' : ''}" data-nombre="${esc(sinTildes(nombreIns(x)))}">
         <td>${x.cargoDe ? '↳ ' : ''}${esc(nombreIns(x))}${x.nino === 'si' ? ' <span class="tag tag-ambar">Niño</span>' : ''}${nCargas(x) ? `<br><small class="muted">+ ${esc(textoCargas(x))} a su cargo</small>` : ''}</td>
-        ${partes.map((pt) => `<td class="num"><input type="checkbox" data-asiste="${x.id}" data-parte="${esc(pt.id)}" ${asiste(x, pt) ? 'checked' : ''} ${bloqueado(x) ? 'disabled' : ''} aria-label="${esc(nombreIns(x))}: ${esc(pt.nombre)}"></td>`).join('')}
+        ${partes.map((pt) => pt.tipo === 'dia' && pt.fecha && alojaEnDia(partes, x, pt.fecha) ? `<td class="num"><small class="muted" title="Aloja en el lugar: no se le cobra por el día">aloja</small></td>` : `<td class="num"><input type="checkbox" data-asiste="${x.id}" data-parte="${esc(pt.id)}" ${asiste(x, pt) ? 'checked' : ''} ${bloqueado(x) ? 'disabled' : ''} aria-label="${esc(nombreIns(x))}: ${esc(pt.nombre)}"></td>`).join('')}
         <td class="num strong">${money(cuotaPersona(a, x) + cuotaCargas(a, x))}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td><b>Van</b></td>${partes.map((pt) => { const van = r.ins.filter((x) => asiste(x, pt)); const total = van.reduce((s2, x) => s2 + 1 + nCargas(x), 0); const ni = van.reduce((s2, x) => s2 + (x.nino === 'si' ? 1 : 0) + (Number(x.cargasNinos) || 0), 0); return `<td class="num"><b>${total}</b>${ni ? `<br><small class="muted">${ni} niño${ni === 1 ? '' : 's'}</small>` : ''}</td>`; }).join('')}<td class="num"><b>${money(r.ins.reduce((s2, x) => s2 + cuotaPersona(a, x) + cuotaCargas(a, x), 0))}</b></td></tr></tfoot>
+      <tfoot><tr><td><b>Van</b></td>${partes.map((pt) => { const van = r.ins.filter((x) => seCobra(partes, x, pt)); const total = van.reduce((s2, x) => s2 + 1 + nCargas(x), 0); const ni = van.reduce((s2, x) => s2 + (x.nino === 'si' ? 1 : 0) + (Number(x.cargasNinos) || 0), 0); return `<td class="num"><b>${total}</b>${ni ? `<br><small class="muted">${ni} niño${ni === 1 ? '' : 's'}</small>` : ''}</td>`; }).join('')}<td class="num"><b>${money(r.ins.reduce((s2, x) => s2 + cuotaPersona(a, x) + cuotaCargas(a, x), 0))}</b></td></tr></tfoot>
     </table></div>` : emptyState('Agrega a los inscritos para marcar a qué partes van.', 'users')}
   </article>`;
 }
@@ -547,9 +555,9 @@ function tablaPartes(a, r, ins, nombreIns) {
 // ---------------- Resumen para la cocina ----------------
 // Porciones de cada comida (desayunos, almuerzos y cenas), contando a los inscritos y sus cargas, con adultos y niños
 const COMIDAS = [['desayuno', 'Desayunos'], ['almuerzo', 'Almuerzos'], ['cena', 'Cenas']];
-function porcionesDe(r, pt) {
+function porcionesDe(r, pt, partes) {
   let adultos = 0, ninos = 0;
-  r.ins.filter((x) => asiste(x, pt)).forEach((x) => {
+  r.ins.filter((x) => seCobra(partes, x, pt)).forEach((x) => {
     if (x.nino === 'si') ninos++; else adultos++;
     adultos += Number(x.cargasAdultos) || 0;
     ninos += Number(x.cargasNinos) || 0;
@@ -563,7 +571,7 @@ const tipoComida = (pt) => (COMIDAS.find(([k]) => k === pt.tipo) ? pt.tipo : '')
 function datosCocina(a, r) {
   const partes = partesDe(a).filter(tipoComida);
   return COMIDAS.map(([k, titulo]) => {
-    const lista = partes.filter((pt) => pt.tipo === k).map((pt) => ({ pt, ...porcionesDe(r, pt) }));
+    const lista = partes.filter((pt) => pt.tipo === k).map((pt) => ({ pt, ...porcionesDe(r, pt, partes) }));
     return { k, titulo, lista, total: lista.reduce((s2, x) => s2 + x.total, 0), valor: lista.reduce((s2, x) => s2 + valorParte(x), 0) };
   }).filter((g) => g.lista.length);
 }
@@ -590,29 +598,39 @@ function textoCocina(a, r) {
 }
 
 // ---------------- Resumen de alojamiento ----------------
-// Personas que duermen cada noche (inscritos y sus cargas, adultos y niños), para saber cuánto pagar al lugar
-function datosAlojamiento(a, r) {
-  const lista = partesDe(a).filter((pt) => pt.tipo === 'noche').map((pt) => ({ pt, ...porcionesDe(r, pt) }));
+// Personas que duermen cada noche y, si se cobra, quienes van por el día sin alojar (inscritos y sus cargas, adultos
+// y niños), para saber cuánto pagar al lugar
+const GRUPOS_LUGAR = [['noche', 'Noches', 'noche'], ['dia', 'Por el día, sin alojar', 'día']];
+const gruposLugar = (a, r) => GRUPOS_LUGAR.map(([tipo, titulo, unidad]) => ({ titulo, unidad, ...datosLugar(a, r, tipo) })).filter((g) => g.lista.length);
+const txtUnidad = (g) => `${g.total} ${g.unidad}${g.total === 1 ? '' : 's'}-persona`;
+function datosLugar(a, r, tipo) {
+  const partes = partesDe(a);
+  const lista = partes.filter((pt) => pt.tipo === tipo).map((pt) => ({ pt, ...porcionesDe(r, pt, partes) }));
   const sum = (k) => lista.reduce((s2, x) => s2 + x[k], 0);
   return { lista, total: sum('total'), adultos: sum('adultos'), ninos: sum('ninos'), valor: lista.reduce((s2, x) => s2 + valorParte(x), 0) };
 }
 const txtAdNi = (x, sep) => `${x.adultos} adulto${x.adultos === 1 ? '' : 's'}${x.ninos ? `${sep}${x.ninos} niño${x.ninos === 1 ? '' : 's'}` : ''}`;
 function resumenAlojamiento(a, r) {
-  const d = datosAlojamiento(a, r);
-  if (!d.lista.length) return '';
+  const grupos = gruposLugar(a, r);
+  if (!grupos.length) return '';
+  const conDia = grupos.some((g) => g.unidad === 'día');
   return `<article class="card">
-    <header class="card-head wrap"><div><h3>Resumen de alojamiento</h3><p class="muted">Personas que se quedan cada noche (inscritos y sus cargas), para saber cuánto pagar al lugar. Se actualiza al cambiar la asistencia por partes.</p></div>
+    <header class="card-head wrap"><div><h3>Resumen de alojamiento</h3><p class="muted">Personas que se quedan cada noche${conDia ? ' y las que van por el día sin alojar' : ''} (inscritos y sus cargas), para saber cuánto pagar al lugar. Se actualiza al cambiar la asistencia por partes.</p></div>
       <button class="btn btn-ghost btn-sm" data-copiar-noches>${icon('file', 15)} Copiar resumen</button></header>
-    <div class="cocina-grid noches"><section class="cocina-grupo">
-      <h4>Noches <span class="muted">· ${d.total} noche${d.total === 1 ? '' : 's'}-persona (${txtAdNi(d, ' · ')}) · ${money(d.valor)}</span></h4>
-      <ul>${d.lista.map((x) => `<li><span>${esc(x.pt.nombre)}</span><b>${x.total}</b><span class="valor-parte">${money(valorParte(x))}</span><small class="muted">${txtAdNi(x, ' · ')}</small></li>`).join('')}</ul>
-    </section></div>
+    <div class="cocina-grid${grupos.length === 1 ? ' noches' : ''}">${grupos.map((g) => `<section class="cocina-grupo">
+      <h4>${g.titulo} <span class="muted">· ${txtUnidad(g)} (${txtAdNi(g, ' · ')}) · ${money(g.valor)}</span></h4>
+      <ul>${g.lista.map((x) => `<li><span>${esc(x.pt.nombre)}</span><b>${x.total}</b><span class="valor-parte">${money(valorParte(x))}</span><small class="muted">${txtAdNi(x, ' · ')}</small></li>`).join('')}</ul>
+    </section>`).join('')}</div>
+    ${grupos.length > 1 ? `<p class="act-total">Total del lugar: <b>${money(grupos.reduce((s, g) => s + g.valor, 0))}</b></p>` : ''}
   </article>`;
 }
 function textoAlojamiento(a, r) {
-  const d = datosAlojamiento(a, r);
-  const lineas = [`${a.nombre} · alojamiento`, ''];
-  d.lista.forEach((x) => lineas.push(`• ${x.pt.nombre}: ${x.total} persona${x.total === 1 ? '' : 's'} (${txtAdNi(x, ', ')}) · ${money(valorParte(x))}`));
-  lineas.push('', `Total: ${d.total} noche${d.total === 1 ? '' : 's'}-persona (${txtAdNi(d, ', ')}) · ${money(d.valor)}`);
+  const grupos = gruposLugar(a, r);
+  const lineas = [`${a.nombre} · alojamiento`];
+  grupos.forEach((g) => {
+    lineas.push('', `${g.titulo} (${txtUnidad(g)} · ${money(g.valor)}):`);
+    g.lista.forEach((x) => lineas.push(`• ${x.pt.nombre}: ${x.total} persona${x.total === 1 ? '' : 's'} (${txtAdNi(x, ', ')}) · ${money(valorParte(x))}`));
+  });
+  lineas.push('', `Total: ${money(grupos.reduce((s, g) => s + g.valor, 0))}`);
   return lineas.join('\n');
 }
