@@ -171,12 +171,13 @@ input, select, textarea { font: inherit; color: inherit; }
 .btn-primary:hover { background: var(--navy-3); }
 .btn-gold { background: var(--gold-2); color: #2a1f08; }
 .btn-gold:hover { filter: brightness(1.05); }
-.btn-ok { background: var(--green); color: #fff; }
+.btn-ok { background: #1d7550; color: #fff; }
 .btn-ok:hover { filter: brightness(1.07); }
-.btn-danger { background: var(--rose); color: #fff; }
+.btn-danger { background: #b23a48; color: #fff; }
 .btn-ghost { background: var(--surface); border-color: var(--line); color: var(--ink-2); }
 .btn-ghost:hover { background: var(--surface-2); border-color: var(--line-strong); }
-.btn-light { background: rgba(255, 255, 255, .95); color: var(--ink); }
+/* siempre blanco (va sobre la portada de color del ministerio): el texto tampoco cambia en oscuro */
+.btn-light { background: rgba(255, 255, 255, .95); color: #1b2433; }
 .btn-soft-green { background: var(--green-soft); color: var(--green-ink); }
 .btn-soft-green:hover { background: var(--green-soft-2); }
 .btn-soft-rose { background: var(--rose-soft); color: var(--rose-ink); }
@@ -192,7 +193,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .icon-btn.danger:hover { background: var(--rose-soft); color: var(--rose); }
 .icon-btn.ghost { color: var(--faint); cursor: default; }
 .icon-btn.ghost:hover { background: none; }
-.link-btn { background: none; border: 0; padding: 0; color: var(--blue); font-weight: 600; font-size: 13px; display: inline-flex; gap: 5px; align-items: center; }
+.link-btn { background: none; border: 0; padding: 0; color: var(--blue-ink); font-weight: 600; font-size: 13px; display: inline-flex; gap: 5px; align-items: center; }
 .link-btn:hover { text-decoration: underline; }
 .chip-btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; color: var(--navy-ink); }
 .chip-btn:hover { background: var(--blue-soft); border-color: var(--blue-line); }
@@ -649,7 +650,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .pres-hint svg { flex: none; margin-top: 2px; }
 .tipos li.over .tipo-name { color: var(--rose-ink); }
 .tipo-row .de { font-weight: 500; color: var(--muted); font-size: 12px; }
-.pres-table .pres-input { width: 150px; max-width: 100%; text-align: right; border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px; font-family: var(--display); font-size: 16px; font-weight: 600; }
+.pres-table .pres-input { width: 150px; max-width: 100%; text-align: right; border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px; font-family: var(--display); font-size: 16px; font-weight: 600; background: var(--surface); color: var(--ink); }
 .pres-table .pres-input:focus { outline: none; border-color: var(--navy-3); box-shadow: 0 0 0 4px rgba(47, 75, 124, .12); }
 .pres-table tfoot td { border-bottom: 0; padding-top: 14px; }
 
@@ -866,7 +867,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .dg-celda { cursor: pointer; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 52px; border-radius: 6px; transition: background-color 120ms ease, color 120ms ease, transform 140ms var(--ease-out); }
 .dg-celda:active { transform: scale(.97); }
 @media (hover: hover) and (pointer: fine) { .dg-celda:hover { background-color: var(--line-2); color: var(--ink); } }
-.dg-celda.con { color: var(--green-ink, #1f6b48); font-weight: 600; background: rgba(47, 158, 110, calc(var(--int, .5) * .32)); }
+.dg-celda.con { color: #14573a; font-weight: 600; background: rgba(47, 158, 110, calc(var(--int, .5) * .32)); }
 .dg-celda.futuro, th.futuro { opacity: .45; cursor: default; }
 .diezmo-regs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .diezmo-regs li { display: flex; align-items: center; gap: 10px; background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
@@ -1303,11 +1304,12 @@ body.is-login .guia-btn { display: none; }
 .act-tipos .pres-input { width: 120px; max-width: 100%; }
 .act-tipos .pres-input:focus, .pick-cargas input:focus { outline: none; border-color: var(--navy-3); box-shadow: 0 0 0 3px rgba(66, 102, 163, .18); }
 .pick-cargas input:disabled { background: var(--surface-2); color: var(--muted); }
-.act-partes { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 14px; }
+.act-partes { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 4px 18px; }
 .act-partes li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; align-items: center; font-size: 13.5px; border-bottom: 1px solid var(--line-2); padding: 5px 0; }
 .act-partes li > .muted { margin-left: auto; white-space: nowrap; font-size: 12.5px; }
 .act-partes li.act-aviso { grid-column: 1 / -1; justify-content: flex-start; gap: 6px; color: var(--amber-ink); font-weight: 600; border-bottom: 0; }
 .act-extra { align-items: end; }
+[data-extras]:not(:empty) { margin-bottom: 10px; }
 .form-row.act-extra { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
 .act-extra .icon-btn { margin-bottom: 6px; }
 .act-total { margin: 10px 0 0; font-size: 14px; }
@@ -1344,3 +1346,63 @@ body.is-login .guia-btn { display: none; }
   .ins-pago .link-btn { min-height: 36px; padding: 0 6px; }
   .pt-nota .link-btn { display: flex; padding: 8px 0 2px; }
 }
+
+/* ---------- Revisión de diseño 2026-12-23 ---------- */
+:root[data-theme="dark"] .dg-celda.con { color: var(--green-ink); }
+.badge-min { color: var(--ink); }
+/* ícono centrado en su cuadro (la regla «.mov-mini span» lo dejaba en la esquina) */
+.mov-mini .mm-ico { display: grid; }
+/* encabezados: el texto ocupa el espacio libre y los botones quedan a la derecha; bajan solo si no caben */
+.card-head.wrap > div:first-child:not(.head-actions) { flex: 1 1 260px; min-width: 0; }
+.card-head h3 > .ico { vertical-align: -3px; margin-right: 4px; }
+.card > p + .btn { margin-top: 14px; }
+
+/* Confirmados de una actividad */
+.act-dos { align-items: start; }
+.ins-list li > div:first-child { flex: 1 1 220px; min-width: 0; }
+.ins-list .ins-pago { margin-left: auto; }
+.ins-list b > .ico, .act-grid-partes td > .ico { vertical-align: -2px; color: var(--muted); }
+.ins-list li.ins-toca { margin: 0 -10px; padding: 10px; transition: background-color 150ms var(--ease-out); }
+.ins-list li.ins-toca.ins-carga { padding-left: 28px; }
+.ins-list li.ins-toca:active { background: var(--line-2); }
+@media (hover: hover) and (pointer: fine) { .ins-list li.ins-toca:hover { background: var(--surface-2); } }
+.am-txt { display: inline; }
+
+/* Asistencia de un inscrito: la cuota queda siempre a la vista mientras se marca */
+.asis-total { position: sticky; bottom: -6px; margin: 0 -22px; padding: 12px 22px 10px; background: var(--surface); border-top: 1px solid var(--line); font-size: 15px; }
+.asis-lista .no-aplica input { visibility: hidden; }
+
+/* Reuniones registradas: la tabla cabe sin cortar el basurero */
+.reun-table th, .reun-table td { padding-left: 6px; padding-right: 6px; }
+
+.l-movil, .admin-table .m-movil { display: none; }
+@media (max-width: 600px) {
+  /* Libro de movimientos: fecha y descripción pasan bajo la categoría para que el monto se vea sin deslizar */
+  .libro-table .l-col, .libro-table .grp { display: none; }
+  .libro-table .l-movil { display: block; margin-top: 4px; font-size: 12.5px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+  .libro-table .cat-pill { white-space: normal; }
+  .libro-table th, .libro-table td { padding-left: 5px; padding-right: 5px; }
+  .filters > select { flex: 1 1 100%; min-width: 0; }
+  .ins-list .ins-pago { margin-left: 0; }
+  /* áreas de toque */
+  .btn-sm { min-height: 40px; }
+  .chip-btn, .dm-chip { min-height: 36px; }
+  .topbar .help-pill.mobile { min-width: 40px; min-height: 40px; justify-content: center; }
+  .back { min-height: 40px; }
+  .mp-select { min-height: 40px; }
+  .pres-ref .link-btn, .ins-list .ins-asis, .ins-pago .link-btn { min-height: 40px; }
+  .filters .seg-sm span, .modal .seg-sm span { padding-top: 9px; padding-bottom: 9px; }
+  .modal .link-btn, .modal summary { min-height: 40px; align-items: center; }
+  .modal details:not([class*="hc-"]) > summary { line-height: 40px; }
+  .modal .check { min-height: 40px; }
+  /* Presupuesto por tipo: con montos de siete cifras el % también cabe */
+  .pt-tipos th { font-size: 10.5px; letter-spacing: .02em; }
+  .pt-tipos th, .pt-tipos td { padding-left: 3px; padding-right: 3px; }
+  .pt-tipos td { font-size: 12.5px; }
+  /* Configuración → Ministerios y Usuarios: lo secundario va bajo el nombre y el lápiz queda a la vista */
+  .admin-table .m-col { display: none; }
+  .admin-table .m-movil { display: block; margin-top: 2px; color: var(--muted); }
+  .admin-table th, .admin-table td { padding-left: 5px; padding-right: 5px; }
+}
+.modal-head .icon-btn { flex: none; }
+.note + .table-wrap { margin-top: 10px; }

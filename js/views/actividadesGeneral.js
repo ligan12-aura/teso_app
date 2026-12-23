@@ -84,7 +84,7 @@ function renderLista(root, ctx) {
   root.innerHTML = `
   ${cabecera('actividades', 'Actividades', `<button class="btn btn-primary" data-nueva>${icon('plus', 16)} Nueva actividad</button>`)}
   <section class="kpis kpis-4">
-    <article class="kpi"><span class="kpi-label">${icon('calendar', 15)} Actividades</span><strong class="kpi-value">${acts.length}</strong><span class="kpi-sub">${acts.filter((a) => a.estado !== 'cerrada').length} abiertas</span></article>
+    <article class="kpi"><span class="kpi-label">${icon('calendar', 15)} Actividades</span><strong class="kpi-value">${acts.length}</strong><span class="kpi-sub">${acts.filter((a) => a.estado !== 'cerrada').length} abierta${acts.filter((a) => a.estado !== 'cerrada').length === 1 ? '' : 's'}</span></article>
     <article class="kpi"><span class="kpi-label"><i class="dot" style="background:var(--green)"></i> Entradas</span><strong class="kpi-value">${money(tot.ing)}</strong><span class="kpi-sub">cuotas y otros ingresos</span></article>
     <article class="kpi"><span class="kpi-label"><i class="dot" style="background:var(--rose)"></i> Salidas</span><strong class="kpi-value">${money(tot.gas)}</strong><span class="kpi-sub">gastos de las actividades</span></article>
     <article class="kpi kpi-dark"><span class="kpi-label">Resultado</span><strong class="kpi-value">${money(tot.ing - tot.gas)}</strong><span class="kpi-sub">${tot.ing - tot.gas < 0 ? 'cubierto con la caja de la iglesia' : 'entradas menos salidas'}</span></article>
@@ -167,7 +167,7 @@ function editarActividad(ctx, a = null) {
             <td class="num"><input class="pres-input" data-precio="${k}" inputmode="numeric" placeholder="0" value="${fmt(precioTipo[k])}"></td>
             <td class="num"><input class="pres-input" data-nino="${k}" inputmode="numeric" placeholder="igual" value="${fmt(ninoTipo[k])}"></td></tr>`).join('')}
         </tbody></table>
-        <p class="muted small">En "Niños" deja vacío si pagan lo mismo; 0 = gratis. "Por el día" se cobra cada día solo a quien no duerme en el lugar; a quien aloja no se le suma.</p>
+        <p class="muted small">En “Niños” deja vacío si pagan lo mismo; 0 = gratis. “Por el día” se cobra cada día solo a quien no duerme en el lugar; a quien aloja no se le suma.</p>
         <h4 class="act-sub">Partes de la actividad</h4>
         <p class="muted small">Marca las que corresponden (por ejemplo, si el primer día se llega en la tarde, sin almuerzo). Cada inscrito queda con todas las marcadas y después le quitas las que no use. Quien ya pagó no queda inscrito en las partes que agregues después.</p>
         <ul class="act-partes" data-partes></ul>
@@ -280,7 +280,7 @@ function renderActividad(root, ctx, aid) {
   ${cabecera('actividades', esc(a.nombre), `
     <button class="btn btn-ghost" data-editar>${icon('edit', 16)} Editar</button>
     <button class="btn btn-ghost danger-txt" data-eliminar>${icon('trash', 16)} Eliminar</button>`, true)}
-  <p class="act-meta"><span class="am-item">${icon('clock', 15)} ${cap(fecha(a.fecha))}${a.fechaFin && a.fechaFin !== a.fecha ? ` al ${fecha(a.fechaFin)}` : ''}</span><span class="am-item">Cuota <b>${esc(textoCuota(a))}</b></span><span class="am-item">${a.estado === 'cerrada' ? '<span class="badge st-open">Cerrada</span>' : '<span class="badge st-ok">Abierta</span>'}</span>${a.descripcion ? `<span class="am-desc muted">${esc(a.descripcion)}</span>` : ''}</p>
+  <p class="act-meta"><span class="am-item">${icon('clock', 15)} ${cap(fecha(a.fecha))}${a.fechaFin && a.fechaFin !== a.fecha ? ` al ${fecha(a.fechaFin)}` : ''}</span><span class="am-item am-txt">Cuota <b>${esc(textoCuota(a))}</b></span><span class="am-item">${a.estado === 'cerrada' ? '<span class="badge st-open">Cerrada</span>' : '<span class="badge st-ok">Abierta</span>'}</span>${a.descripcion ? `<span class="am-desc muted">${esc(a.descripcion)}</span>` : ''}</p>
   <section class="kpis kpis-4">
     <article class="kpi"><span class="kpi-label">${icon('users', 15)} Personas que van</span><strong class="kpi-value">${personasTot.total}</strong><span class="kpi-sub">${r.ins.length ? `${personasTot.adultos} adulto${personasTot.adultos === 1 ? '' : 's'}${personasTot.ninos ? ` · ${personasTot.ninos} niño${personasTot.ninos === 1 ? '' : 's'}` : ''} · ${r.ins.length} inscrito${r.ins.length === 1 ? '' : 's'}${personasTot.total > r.ins.length ? ` y ${personasTot.total - r.ins.length} carga${personasTot.total - r.ins.length === 1 ? '' : 's'}` : ''}` : 'aún no hay inscritos'}</span></article>
     <article class="kpi"><span class="kpi-label">${icon('checkCircle', 15)} Cuotas pagadas</span><strong class="kpi-value">${r.pagados} <small class="kpi-pct">de ${r.conCuota}</small></strong><span class="kpi-sub">recaudado ${money(r.cuotas)}${r.porCobrar ? ` · falta <b>${money(r.porCobrar)}</b>` : ''}</span></article>
@@ -288,7 +288,7 @@ function renderActividad(root, ctx, aid) {
     <article class="kpi kpi-dark"><span class="kpi-label">Resultado de la actividad</span><strong class="kpi-value">${money(r.resultado)}</strong><span class="kpi-sub">${r.resultado < 0 ? 'la diferencia sale de la caja de la iglesia' : 'entradas menos salidas'}</span></article>
   </section>
 
-  <section class="grid-2-1">
+  <section class="grid-2-1 act-dos">
     <article class="card">
       <header class="card-head wrap"><div><h3>Confirmados</h3><p class="muted">Registra el pago cuando cada uno entregue su cuota: entra como ingreso “Actividades” de la tesorería general con esa fecha</p></div>
         <div class="head-actions"><button class="btn btn-primary btn-sm" data-confirmar>${icon('users', 16)} Elegir miembros</button><button class="btn btn-ghost btn-sm" data-nomiembro>${icon('plus', 15)} No miembro</button></div></header>
@@ -308,7 +308,7 @@ function renderActividad(root, ctx, aid) {
           : !total ? `<div class="ins-pago"><span class="badge st-open">Sin cuota</span></div>`
           : `<div class="ins-pago"><span class="badge st-obs">Pendiente · ${money(total)}</span><button class="btn btn-soft-green btn-sm" data-pagar="${x.id}">${icon('down', 15)} Registrar pago</button></div>`;
         return `<li class="${adulto ? 'ins-carga' : ''}${partesAct.length ? ' ins-toca' : ''}" data-ins="${x.id}" data-nombre="${esc(sinTildes(nombreIns(x) + (adulto ? ' ' + nombreIns(adulto) : '')))}">
-          <div><b>${adulto ? '↳ ' : ''}${esc(nombreIns(x))}</b>${etiquetas}<button class="icon-btn sm" data-editar-ins="${x.id}" title="Niño, cargas y nombre" aria-label="Editar inscrito">${icon('edit', 14)}</button>${!x.movId && !(adulto && adulto.movId) ? `<button class="icon-btn sm danger" data-quitar-ins="${x.id}" title="Quitar de la actividad" aria-label="Quitar a ${esc(nombreIns(x))} de la actividad">${icon('trash', 14)}</button>` : ''}${sub ? `<br><small class="muted">${sub}</small>` : ''}${partesAct.length ? `<br><button type="button" class="link-btn ins-asis" data-asistencia="${x.id}" aria-label="Asistencia de ${esc(nombreIns(x))}: ${textoAsistencia(partesAct, x)}">${icon('checkCircle', 14)} ${textoAsistencia(partesAct, x)}</button>` : ''}</div>
+          <div><b>${adulto ? icon('dentro', 14) + ' ' : ''}${esc(nombreIns(x))}</b>${etiquetas}<button class="icon-btn sm" data-editar-ins="${x.id}" title="Niño, cargas y nombre" aria-label="Editar inscrito">${icon('edit', 14)}</button>${!x.movId && !(adulto && adulto.movId) ? `<button class="icon-btn sm danger" data-quitar-ins="${x.id}" title="Quitar de la actividad" aria-label="Quitar a ${esc(nombreIns(x))} de la actividad">${icon('trash', 14)}</button>` : ''}${sub ? `<br><small class="muted">${sub}</small>` : ''}${partesAct.length ? `<br><button type="button" class="link-btn ins-asis" data-asistencia="${x.id}" aria-label="Asistencia de ${esc(nombreIns(x))}: ${textoAsistencia(partesAct, x)}">${icon({ 'Va a todo': 'checkCircle', 'No va a ninguna parte': 'alert' }[textoAsistencia(partesAct, x)] || 'calendar', 14)} ${textoAsistencia(partesAct, x)}</button>` : ''}</div>
           ${pago}
         </li>`;
       }).join('')}</ul>` : emptyState('Aún no hay confirmados. Usa <b>Elegir miembros</b> o agrega a quien <b>no es miembro</b>.', 'users')}
@@ -569,7 +569,7 @@ function asistenciaInscrito(ctx, a, r, x, nombreIns) {
       ${pagado ? `<p class="asis-aviso">${icon('alert', 15)} <span>La cuota ya está pagada${x.movId ? '' : ` con la de ${esc(nombreIns(adulto))}`}. Para cambiar la asistencia, anula el pago primero.</span></p>` : ''}
       ${nCargas(x) ? `<p class="muted small">Sus cargas (${esc(textoCargas(x))}) van a las mismas partes.</p>` : ''}
       ${dias.map((f) => `${dias.length > 1 ? `<h4 class="act-sub">${f ? cap(diaTxt(f)) : 'Otros cobros'}</h4>` : ''}<ul class="asis-lista">${partes.filter((pt) => (pt.fecha || '') === f).map((pt) => `<li><label><input type="checkbox" data-pt="${esc(pt.id)}" ${pagado ? 'disabled' : ''}><span>${esc(corto(pt))}</span><span class="muted" data-precio-pt></span></label></li>`).join('')}</ul>`).join('')}
-      <p class="act-total" data-total-asis></p>`,
+      <p class="act-total asis-total" data-total-asis aria-live="polite"></p>`,
     submitLabel: 'Guardar',
     hideFooter: pagado,
     onOpen(f) {
@@ -616,7 +616,7 @@ function tablaPartes(a, r, ins, nombreIns) {
     <div class="table-wrap"><table class="table act-grid-partes">
       <thead><tr><th>Inscrito</th>${partes.map((pt) => `<th class="num" title="${esc(pt.nombre)} · ${money(pt.precio)}">${esc(corto(pt))}<br><small class="muted">${money(pt.precio)}</small></th>`).join('')}<th class="num">Cuota</th></tr></thead>
       <tbody>${ins.map((x) => `<tr class="${x.cargoDe ? 'ins-carga' : ''}" data-nombre="${esc(sinTildes(nombreIns(x)))}">
-        <td>${x.cargoDe ? '↳ ' : ''}${esc(nombreIns(x))}${x.nino === 'si' ? ' <span class="tag tag-ambar">Niño</span>' : ''}${nCargas(x) ? `<br><small class="muted">+ ${esc(textoCargas(x))} a su cargo</small>` : ''}</td>
+        <td>${x.cargoDe ? icon('dentro', 13) + ' ' : ''}${esc(nombreIns(x))}${x.nino === 'si' ? ' <span class="tag tag-ambar">Niño</span>' : ''}${nCargas(x) ? `<br><small class="muted">+ ${esc(textoCargas(x))} a su cargo</small>` : ''}</td>
         ${partes.map((pt) => pt.tipo === 'dia' && pt.fecha && alojaEnDia(partes, x, pt.fecha) ? `<td class="num"><small class="muted" title="Aloja en el lugar: no se le cobra por el día">aloja</small></td>` : `<td class="num"><input type="checkbox" data-asiste="${x.id}" data-parte="${esc(pt.id)}" ${asiste(x, pt) ? 'checked' : ''} ${bloqueado(x) ? 'disabled' : ''} aria-label="${esc(nombreIns(x))}: ${esc(pt.nombre)}"></td>`).join('')}
         <td class="num strong">${money(cuotaPersona(a, x) + cuotaCargas(a, x))}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td><b>Van</b></td>${partes.map((pt) => { const van = r.ins.filter((x) => seCobra(partes, x, pt)); const total = van.reduce((s2, x) => s2 + 1 + nCargas(x), 0); const ni = van.reduce((s2, x) => s2 + (x.nino === 'si' ? 1 : 0) + (Number(x.cargasNinos) || 0), 0); return `<td class="num"><b>${total}</b>${ni ? `<br><small class="muted">${ni} niño${ni === 1 ? '' : 's'}</small>` : ''}</td>`; }).join('')}<td class="num"><b>${money(r.ins.reduce((s2, x) => s2 + cuotaPersona(a, x) + cuotaCargas(a, x), 0))}</b></td></tr></tfoot>

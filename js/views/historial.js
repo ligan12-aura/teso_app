@@ -22,7 +22,9 @@ const ACCIONES = {
   confirmarCelular: 'Confirmó un celular para WhatsApp',
   saveCompromiso: 'Guardó un compromiso pro templo', deleteCompromiso: 'Eliminó un compromiso pro templo',
   saveAporteTemplo: 'Registró un aporte pro templo', saveAportesTemploLote: 'Registró aportes pro templo', deleteAporteTemplo: 'Eliminó un aporte pro templo',
-  saveProTemplo: 'Cambió los datos del préstamo del templo'
+  saveProTemplo: 'Cambió los datos del préstamo del templo',
+  saveInscripcionGeneral: 'Actualizó un inscrito', deleteInscripcionGeneral: 'Quitó un inscrito',
+  quitarAportesTemploDeCaja: 'Quitó de la caja los aportes pro templo', actualizarCategoriasGasto: 'Actualizó los tipos de gasto', cerrarSesiones: 'Cerró sus sesiones abiertas'
 };
 const CAMPOS = {
   monto: 'Monto', mes: 'Mes', fecha: 'Fecha', miembroId: 'Hermano', conyugeId: 'Cónyuge', miembroId2: 'Cónyuge', categoria: 'Categoría', descripcion: 'Descripción',
@@ -36,6 +38,9 @@ const OP = { crear: 'Creó', editar: 'Editó', borrar: 'Eliminó' };
 const ROL = { admin: 'Administrador', tesorero: 'Tesorero', pastor: 'Pastor', secretaria: 'Secretaría', lider: 'Líder', discipulado: 'Líder de discipulado' };
 const nombreCampo = (k) => CAMPOS[k] || k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()).replace(/ Id$/, '');
 const cuando = (t) => { const d = new Date(t); const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return `${fecha(local)}, ${d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false })}`; };
+// nombres internos de la configuración, en palabras
+const CONFIG = { presupuestoCategorias: 'presupuesto por tipo de gasto', presupuestosGenerales: 'presupuesto mensual', presupuestoGeneral: 'presupuesto mensual', proTemplo: 'préstamo del templo', saldoInicial: 'saldo inicial', fechaSaldoInicial: 'fecha del saldo inicial' };
+const etiquetaTexto = (e) => String(e || '').replace(/^Configuración: (\w+)$/, (t, k) => (CONFIG[k] ? `Configuración: ${CONFIG[k]}` : t));
 export const accionTexto = (a) => ACCIONES[a] || 'Modificó datos';
 
 function valor(k, v) {
@@ -53,7 +58,7 @@ function valor(k, v) {
 function detalleHtml(c) {
   const resto = (c.n || 0) - (c.detalle || []).length;
   return `<ul class="hc-det">${(c.detalle || []).map((d) => `
-    <li><b>${OP[d.op] || d.op}</b> ${esc(d.etiqueta)}
+    <li><b>${OP[d.op] || d.op}</b> ${esc(etiquetaTexto(d.etiqueta))}
       ${d.campos && d.campos.length ? `<ul>${d.campos.map(([k, a, b]) => `<li><span class="muted">${esc(nombreCampo(k))}:</span> ${d.op === 'editar' ? `${valor(k, a)} → <b>${valor(k, b)}</b>` : valor(k, d.op === 'crear' ? b : a)}</li>`).join('')}</ul>` : ''}
     </li>`).join('')}</ul>${resto > 0 ? `<p class="muted small">… y ${resto} cambio${resto === 1 ? '' : 's'} más en la misma acción.</p>` : ''}`;
 }
@@ -62,7 +67,7 @@ const filaHtml = (c) => `
   <details class="hc-item">
     <summary>
       <span class="hc-ico">${icon(c.accion && c.accion.startsWith('delete') || /anular/i.test(c.accion) ? 'trash' : 'edit', 15)}</span>
-      <span class="hc-main"><b>${esc(c.usuario || '—')}</b> <small class="muted">${esc(ROL[c.rol] || c.rol || '')}</small><br><span>${esc(accionTexto(c.accion))}${c.detalle && c.detalle[0] ? ` · ${esc(c.detalle[0].etiqueta)}` : ''}${c.n > 1 ? ` <span class="tag tag-gris">${c.n} cambios</span>` : ''}</span></span>
+      <span class="hc-main"><b>${esc(c.usuario || '—')}</b> <small class="muted">${esc(ROL[c.rol] || c.rol || '')}</small><br><span>${esc(accionTexto(c.accion))}${c.detalle && c.detalle[0] ? ` · ${esc(etiquetaTexto(c.detalle[0].etiqueta))}` : ''}${c.n > 1 ? ` <span class="tag tag-gris">${c.n} cambios</span>` : ''}</span></span>
       <small class="hc-t muted">${esc(cuando(c.t))}<span class="hc-chev">${icon('chevR', 14)}</span></small>
     </summary>
     ${detalleHtml(c)}

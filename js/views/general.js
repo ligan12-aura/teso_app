@@ -113,6 +113,8 @@ export function render(root, ctx) {
     });
   }
 
+  // enlaces de un movimiento (ministerio o actividad): en el celular van bajo la categoría
+  const etiquetas = (m) => `${m.origen === 'transferencia' && minName[m.ministerioId] ? ` <a class="tag" href="#/ministerio/${m.ministerioId}">${esc(minName[m.ministerioId].icono)} Ítem</a>` : ''}${m.origen === 'aporte' && minName[m.ministerioId] ? ` <a class="tag" href="#/ministerio/${m.ministerioId}">${esc(minName[m.ministerioId].icono)} ${esc(minName[m.ministerioId].nombre)}</a>` : ''}${m.actividadId && actNom[m.actividadId] ? ` <a class="tag" href="#/general/actividad/${m.actividadId}">${icon('calendar', 12)} ${esc(actNom[m.actividadId])}</a>` : ''}`;
   root.innerHTML = `
   <section class="page-head">
     <div><span class="eyebrow">Iglesia</span><h1>Tesorería general</h1></div>
@@ -163,14 +165,14 @@ export function render(root, ctx) {
     </div>
     ${lista.length ? `
     <div class="table-wrap">
-      <table class="table">
-        <thead><tr><th>Fecha</th><th>Categoría</th><th>Descripción</th><th class="hide-sm">Medio</th><th class="num">Monto</th><th class="num hide-sm">Saldo</th><th></th></tr></thead>
+      <table class="table libro-table">
+        <thead><tr><th class="l-col">Fecha</th><th>Categoría</th><th class="l-col">Descripción</th><th class="hide-sm">Medio</th><th class="num">Monto</th><th class="num hide-sm">Saldo</th><th></th></tr></thead>
         <tbody>
           ${lista.map((m) => `
           <tr>
-            <td class="nowrap">${fecha(m.fecha)}</td>
-            <td><span class="cat-pill ${m.tipo}">${esc(m.categoria)}</span><small class="grp">${esc(grupoDe(m.tipo, m.categoria))}</small></td>
-            <td class="desc">${esc(m.descripcion)}${m.origen === 'transferencia' && minName[m.ministerioId] ? ` <a class="tag" href="#/ministerio/${m.ministerioId}">${esc(minName[m.ministerioId].icono)} Ítem</a>` : ''}${m.origen === 'aporte' && minName[m.ministerioId] ? ` <a class="tag" href="#/ministerio/${m.ministerioId}">${esc(minName[m.ministerioId].icono)} ${esc(minName[m.ministerioId].nombre)}</a>` : ''}${m.actividadId && actNom[m.actividadId] ? ` <a class="tag" href="#/general/actividad/${m.actividadId}">${icon('calendar', 12)} ${esc(actNom[m.actividadId])}</a>` : ''}</td>
+            <td class="nowrap l-col">${fecha(m.fecha)}</td>
+            <td><span class="cat-pill ${m.tipo}">${esc(m.categoria)}</span><small class="grp">${esc(grupoDe(m.tipo, m.categoria))}</small><small class="l-movil">${m.descripcion ? `${esc(m.descripcion)} · ` : ''}<span class="nowrap">${fecha(m.fecha)}</span>${etiquetas(m)}</small></td>
+            <td class="desc l-col">${esc(m.descripcion)}${etiquetas(m)}</td>
             <td class="hide-sm muted">${esc(m.medio)}</td>
             <td class="num ${m.tipo} strong">${m.tipo === 'ingreso' ? '+' : '−'}${money(m.monto)}</td>
             <td class="num hide-sm muted">${saldoTras.has(m.id) ? money(saldoTras.get(m.id)) : ''}</td>

@@ -76,6 +76,7 @@ const P = {
   church: '<path d="M12 2v4M10 4h4"/><path d="m6 11 6-5 6 5"/><path d="M6 11v10h12V11"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/><path d="M3 21h18"/>',
   file: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  dentro: '<path d="M6 4v7a3 3 0 0 0 3 3h10"/><path d="m15 10 4 4-4 4"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
@@ -284,6 +285,13 @@ function temaGrafico(v) {
   if (v === '#eef0f3') return cssVar('--chart-grid');
   if (v === '#fff' || v === '#ffffff') return cssVar('--surface');
   return colorTema(v);
+}
+// Pestañas que se deslizan de lado (celular): la elegida queda a la vista
+export function verPestana(root) {
+  root.querySelectorAll('.min-tabs a.active, .tabs .tab.active').forEach((t) => {
+    const c = t.parentElement;
+    if (c.scrollWidth > c.clientWidth) c.scrollLeft += t.getBoundingClientRect().left - c.getBoundingClientRect().left - (c.clientWidth - t.offsetWidth) / 2;
+  });
 }
 export function chart(canvas, config) {
   if (!canvas || !window.Chart) return null;

@@ -5,7 +5,7 @@ import { renderImportar } from './importar.js';
 import { renderHistorial } from './historial.js';
 import { exportarExcel } from '../export.js';
 import { gastoGeneralPromedio, totalItems, presupuestoGeneralMensual } from '../calc.js';
-import { mesLargo, prevMonth } from '../ui.js';
+import { mesLargo, prevMonth, verPestana } from '../ui.js';
 
 let tab = 'presupuesto';
 const ICONOS = ['🎵', '🧸', '🔥', '🌎', '🌷', '🤝', '📖', '🙏', '🎤', '🍞', '💒', '👨‍👩‍👧', '🎨', '⚽', '🕊️', '⛪'];
@@ -22,6 +22,7 @@ export function render(root, ctx) {
   </div>
   <div id="tab-body"></div>`;
   root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; render(root, ctx); }));
+  verPestana(root);
   const body = root.querySelector('#tab-body');
 
   if (tab === 'ministerios') {
@@ -30,16 +31,16 @@ export function render(root, ctx) {
     <article class="card">
       <header class="card-head wrap"><div><h3>Ministerios</h3><p class="muted">Total de ítems al mes: <b>${money(total)}</b></p></div>
         <button class="btn btn-primary btn-sm" data-new>${icon('plus', 16)} Nuevo ministerio</button></header>
-      ${data.ministerios.length ? `<div class="table-wrap"><table class="table">
-        <thead><tr><th>Ministerio</th><th>Líder</th><th class="num">Ítem mensual</th><th class="num">Presupuesto</th><th>Estado</th><th></th></tr></thead>
+      ${data.ministerios.length ? `<div class="table-wrap"><table class="table admin-table">
+        <thead><tr><th>Ministerio</th><th class="m-col">Líder</th><th class="num">Ítem mensual</th><th class="num">Presupuesto</th><th class="m-col">Estado</th><th></th></tr></thead>
         <tbody>${data.ministerios.map((m) => {
           const lid = data.usuarios.filter((u) => lideraMinisterio(u, m.id));
           return `<tr class="${m.activo ? '' : 'inactive'}">
-            <td><span class="min-dot" style="background:${m.color}">${esc(m.icono)}</span> <b>${esc(m.nombre)}</b>${m.actividades === 'si' ? ' <span class="tag tag-verde">Integrantes y actividades</span>' : ''}</td>
-            <td>${lid.length ? lid.map((u) => esc(u.nombre)).join(', ') : '<span class="muted">—</span>'}</td>
+            <td><span class="min-dot" style="background:${m.color}">${esc(m.icono)}</span> <b>${esc(m.nombre)}</b>${m.actividades === 'si' ? ' <span class="tag tag-verde">Integrantes y actividades</span>' : ''}<small class="m-movil">${lid.map((u) => esc(u.nombre)).join(', ')}${m.activo ? '' : `${lid.length ? ' · ' : ''}Inactivo`}</small></td>
+            <td class="m-col">${lid.length ? lid.map((u) => esc(u.nombre)).join(', ') : '<span class="muted">—</span>'}</td>
             <td class="num strong">${money(m.itemMensual)}</td>
             <td class="num">${m.presupuestoMensual ? money(m.presupuestoMensual) : '<span class="muted">sin límite</span>'}</td>
-            <td>${m.activo ? '<span class="badge st-ok">Activo</span>' : '<span class="badge st-open">Inactivo</span>'}</td>
+            <td class="m-col">${m.activo ? '<span class="badge st-ok">Activo</span>' : '<span class="badge st-open">Inactivo</span>'}</td>
             <td class="row-actions"><button class="icon-btn sm" data-edit="${m.id}">${icon('edit', 16)}</button></td></tr>`;
         }).join('')}</tbody></table></div>` : emptyState('Crea el primer ministerio', 'grid')}
     </article>`;
@@ -57,14 +58,14 @@ export function render(root, ctx) {
         ${puede ? `<button class="btn btn-primary btn-sm" data-new>${icon('plus', 16)} Nuevo usuario</button>` : ''}</header>
       ${!puede ? `<div class="note">${icon('lock', 16)}<span>Solo el <b>administrador</b> puede agregar, modificar o desactivar usuarios.</span></div>`
         : !hayAdmin ? `<div class="note">${icon('alert', 16)}<span>Aún no hay un <b>administrador</b>. Crea uno (o cambia tu usuario a Administrador): desde entonces, solo el administrador podrá agregar, modificar o desactivar usuarios.</span></div>` : ''}
-      <div class="table-wrap"><table class="table">
-        <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Ministerio</th><th>Estado</th><th></th></tr></thead>
+      <div class="table-wrap"><table class="table admin-table">
+        <thead><tr><th>Nombre</th><th class="m-col">Usuario</th><th>Rol</th><th class="m-col">Ministerio</th><th>Estado</th><th></th></tr></thead>
         <tbody>${data.usuarios.map((u) => `
           <tr class="${u.activo ? '' : 'inactive'}">
-            <td><b>${esc(u.nombre)}</b>${u.email ? `<br><small class="muted">${esc(u.email)}</small>` : ''}${u.email2 ? `<br><small class="muted">${esc(u.email2)}</small>` : ''}</td>
-            <td><code>${esc(u.usuario)}</code></td>
+            <td><b>${esc(u.nombre)}</b>${u.email ? `<br><small class="muted">${esc(u.email)}</small>` : ''}${u.email2 ? `<br><small class="muted">${esc(u.email2)}</small>` : ''}<small class="m-movil"><code>${esc(u.usuario)}</code>${(u.ministerioIds || []).filter((id) => minName[id]).length ? ` · ${(u.ministerioIds || []).filter((id) => minName[id]).map((id) => esc(minName[id].nombre)).join(', ')}` : minName[u.ministerioId] ? ` · ${esc(minName[u.ministerioId].nombre)}` : ''}</small></td>
+            <td class="m-col"><code>${esc(u.usuario)}</code></td>
             <td>${{ admin: '<span class="badge st-sent">Administrador</span>', tesorero: '<span class="badge st-sent">Tesorero</span>', pastor: '<span class="badge st-sent">Pastor</span>', secretaria: '<span class="badge st-sent">Secretaría</span>', discipulado: '<span class="badge st-open">Líder de discipulado</span>' }[u.rol] || '<span class="badge st-open">Líder</span>'}</td>
-            <td>${(u.ministerioIds || []).filter((id) => minName[id]).length ? (u.ministerioIds || []).filter((id) => minName[id]).map((id) => `${esc(minName[id].icono)} ${esc(minName[id].nombre)}`).join('<br>') : minName[u.ministerioId] ? `${esc(minName[u.ministerioId].icono)} ${esc(minName[u.ministerioId].nombre)}` : u.rol === 'discipulado' && (data.gruposHogar || []).find((g) => g.id === u.grupoId) ? `${icon('users', 13)} ${esc(data.gruposHogar.find((g) => g.id === u.grupoId).nombre)}` : '<span class="muted">—</span>'}</td>
+            <td class="m-col">${(u.ministerioIds || []).filter((id) => minName[id]).length ? (u.ministerioIds || []).filter((id) => minName[id]).map((id) => `${esc(minName[id].icono)} ${esc(minName[id].nombre)}`).join('<br>') : minName[u.ministerioId] ? `${esc(minName[u.ministerioId].icono)} ${esc(minName[u.ministerioId].nombre)}` : u.rol === 'discipulado' && (data.gruposHogar || []).find((g) => g.id === u.grupoId) ? `${icon('users', 13)} ${esc(data.gruposHogar.find((g) => g.id === u.grupoId).nombre)}` : '<span class="muted">—</span>'}</td>
             <td>${u.activo ? (u.debeCambiarPass ? '<span class="badge st-obs">Clave temporal</span>' : '<span class="badge st-ok">Activo</span>') : '<span class="badge st-open">Inactivo</span>'}</td>
             <td class="row-actions">${puede ? `<button class="icon-btn sm" data-edit="${u.id}" title="Editar">${icon('edit', 16)}</button>${u.id !== ctx.user?.id ? `<button class="icon-btn sm danger" data-del="${u.id}" title="Eliminar usuario">${icon('trash', 16)}</button>` : ''}` : ''}</td>
           </tr>`).join('')}</tbody></table></div>
@@ -203,7 +204,7 @@ export function render(root, ctx) {
       </article>
       <article class="card">
         <header class="card-head"><div><h3>Base de datos</h3></div></header>
-        ${isDemo ? `<div class="note">${icon('sparkle', 16)} Estás en <b>modo demo</b>: los datos son de ejemplo y viven solo en este navegador. La página real guarda los datos en el servidor de la iglesia.</div>` : `
+        ${isDemo ? `<div class="note">${icon('sparkle', 16)}<span>Estás en <b>modo demo</b>: los datos son de ejemplo y viven solo en este navegador. La página real guarda los datos en el servidor de la iglesia.</span></div>` : `
         <p>Los datos y las boletas se guardan en el servidor de la iglesia (Supabase). Cada noche se copian a una planilla de Google (compatible con Excel) como respaldo, solo para mirar.</p>
         ${data.extra?.sheetUrl ? `<a class="btn btn-ghost" href="${esc(data.extra.sheetUrl)}" target="_blank" rel="noopener">${icon('sheet', 16)} Abrir planilla</a>` : ''}`}
         <p class="muted small" style="margin-top:14px">La planilla con resumen, flujo de caja y movimientos se descarga con el botón “Descargar planilla” del menú (tesorería general) o dentro de cada ministerio.</p>

@@ -102,14 +102,14 @@ function renderIntegrantes(root, ctx, m, base, esTes) {
         ${[['activos', 'Activos'], ['miembros', 'Miembros'], ['nomiembros', 'No miembros'], ['inactivos', 'Inactivos']].map(([k, l]) => `<label><input type="radio" name="ftipo" value="${k}" ${filtros.tipo === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}
       </div>
     </div>
-    ${todos.length ? (lista.length ? `<div class="table-wrap"><table class="table">
-      <thead><tr><th>Nombre</th><th>Nacimiento</th><th>Celular</th><th class="hide-sm">Correo</th><th></th></tr></thead>
+    ${todos.length ? (lista.length ? `<div class="table-wrap"><table class="table miembros-table">
+      <thead><tr><th>Nombre</th><th class="m-col">Nacimiento</th><th class="m-col">Celular</th><th class="hide-sm">Correo</th><th></th></tr></thead>
       <tbody>${lista.map((i) => {
         const e = edad(i.fechaNacimiento, hoy);
         return `<tr class="${i.activo ? '' : 'inactive'}">
-          <td><b>${esc(i.nombre)}</b>${i.esMiembro ? ' <span class="tag tag-verde">Miembro</span>' : ''}${i.notas ? `<br><small class="muted">${esc(i.notas)}</small>` : ''}</td>
-          <td class="nowrap">${i.fechaNacimiento ? `${fecha(i.fechaNacimiento)}<br><small class="muted">${e} años</small>` : '<span class="falta">—</span>'}</td>
-          <td class="nowrap">${i.celular ? `<a class="link" href="tel:${esc(i.celular.replace(/[^\d+]/g, ''))}">${esc(i.celular)}</a>` : '<span class="falta">—</span>'}</td>
+          <td><b>${esc(i.nombre)}</b>${i.esMiembro ? ' <span class="tag tag-verde">Miembro</span>' : ''}${i.notas ? `<br><small class="muted">${esc(i.notas)}</small>` : ''}${i.celular || i.fechaNacimiento ? `<small class="m-movil">${[i.celular ? `<a class="link" href="tel:${esc(i.celular.replace(/[^\d+]/g, ''))}">${esc(i.celular)}</a>` : '', i.fechaNacimiento ? `${e} años` : ''].filter(Boolean).join(' · ')}</small>` : ''}</td>
+          <td class="nowrap m-col">${i.fechaNacimiento ? `${fecha(i.fechaNacimiento)}<br><small class="muted">${e} años</small>` : '<span class="falta">—</span>'}</td>
+          <td class="nowrap m-col">${i.celular ? `<a class="link" href="tel:${esc(i.celular.replace(/[^\d+]/g, ''))}">${esc(i.celular)}</a>` : '<span class="falta">—</span>'}</td>
           <td class="hide-sm">${i.email ? `<a class="link" href="mailto:${esc(i.email)}">${esc(i.email)}</a>` : '<span class="falta">—</span>'}</td>
           <td class="row-actions"><button class="icon-btn sm" data-edit="${i.id}" title="Editar">${icon('edit', 16)}</button></td>
         </tr>`;
@@ -300,7 +300,7 @@ function renderActividades(root, ctx, m, base, esTes) {
   root.innerHTML = `
   ${cabecera(m, base, esTes, 'actividades', 'Actividades', `<button class="btn btn-primary" data-nueva>${icon('plus', 16)} Nueva actividad</button>`)}
   <section class="kpis kpis-4">
-    <article class="kpi"><span class="kpi-label">${icon('calendar', 15)} Actividades</span><strong class="kpi-value">${acts.length}</strong><span class="kpi-sub">${acts.filter((a) => a.estado !== 'cerrada').length} abiertas</span></article>
+    <article class="kpi"><span class="kpi-label">${icon('calendar', 15)} Actividades</span><strong class="kpi-value">${acts.length}</strong><span class="kpi-sub">${acts.filter((a) => a.estado !== 'cerrada').length} abierta${acts.filter((a) => a.estado !== 'cerrada').length === 1 ? '' : 's'}</span></article>
     <article class="kpi"><span class="kpi-label"><i class="dot" style="background:var(--green)"></i> Entradas</span><strong class="kpi-value">${money(tot.ing)}</strong><span class="kpi-sub">cuotas y otros ingresos</span></article>
     <article class="kpi"><span class="kpi-label"><i class="dot" style="background:var(--rose)"></i> Salidas</span><strong class="kpi-value">${money(tot.gas)}</strong><span class="kpi-sub">gastos de las actividades</span></article>
     <article class="kpi kpi-dark"><span class="kpi-label">Resultado</span><strong class="kpi-value">${money(tot.ing - tot.gas)}</strong><span class="kpi-sub">${tot.ing - tot.gas < 0 ? 'cubierto con la caja del ministerio' : 'entradas menos salidas'}</span></article>

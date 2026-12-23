@@ -258,7 +258,7 @@ function renderInterno(root, ctx) {
   }
 
   root.querySelector('[data-enviar]')?.addEventListener('click', () => {
-    const aviso = r.sinBoleta ? `<div class="note warn">${icon('alert', 16)} Tienes <b>${r.sinBoleta} gasto${r.sinBoleta > 1 ? 's' : ''} sin boleta</b>. Puedes explicarlo en el comentario.</div>` : '';
+    const aviso = r.sinBoleta ? `<div class="note warn">${icon('alert', 16)}<span>Tienes <b>${r.sinBoleta} gasto${r.sinBoleta > 1 ? 's' : ''} sin boleta</b>. Puedes explicarlo en el comentario.</span></div>` : '';
     modal({
       title: `Confirmar rendición de ${mesLargo(mes)}`,
       body: `<div class="resumen-envio">

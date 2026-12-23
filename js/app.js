@@ -2,7 +2,7 @@ import { CONFIG } from './config.js';
 import { call, auth, isDemo, conGoogle, conMicrosoft, conExterno, setAuthErrorHandler } from './api.js';
 import { iniciarMicrosoft, completarMicrosoft } from './microsoft.js';
 import { resetDemo } from './demo.js';
-import { icon, esc, toast, destroyCharts, setupChartDefaults, modal, formData, esAdmin, ROL_LABEL, ministerioActivoId } from './ui.js';
+import { icon, esc, toast, destroyCharts, setupChartDefaults, modal, formData, esAdmin, ROL_LABEL, ministerioActivoId, verPestana } from './ui.js';
 import { botonTema, alternarTema, aplicarTema, temaActual, seguirSistema } from './theme.js';
 import './guia.js'; // botón «Guía»: recorrido paso a paso de cada pantalla
 import * as Dashboard from './views/dashboard.js';
@@ -368,6 +368,7 @@ async function route() {
     }
   };
   render();
+  verPestana(root);
   window.scrollTo(0, 0);
 }
 

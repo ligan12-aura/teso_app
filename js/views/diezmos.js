@@ -396,7 +396,7 @@ export function render(root, ctx) {
   if (activos.length) {
     chart(root.querySelector('#ch-cat'), {
       type: 'doughnut',
-      data: { labels: Object.values(CATEG_DIEZMO).map((c) => c.label), datasets: [{ data: Object.keys(CATEG_DIEZMO).map(cuenta), backgroundColor: Object.values(CATEG_DIEZMO).map((c) => c.color), borderWidth: 2, borderColor: getComputedStyle(document.body).getPropertyValue('--surface') || '#fff' }] },
+      data: { labels: Object.values(CATEG_DIEZMO).map((c) => c.label), datasets: [{ data: Object.keys(CATEG_DIEZMO).map(cuenta), backgroundColor: Object.values(CATEG_DIEZMO).map((c) => c.color), borderWidth: 2, borderColor: '#fff' }] },
       options: { cutout: '70%', plugins: { legend: { display: false } } }
     });
   }

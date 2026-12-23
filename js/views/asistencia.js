@@ -267,7 +267,7 @@ function renderAmbito(root, ctx, cfg, cabecera, redibujar) {
     </article>
     <article class="card">
       <header class="card-head"><div><h3>Reuniones registradas</h3><p class="muted">${esc(vista.actividad)} · ${ro ? 'toca una para ver quiénes vinieron' : 'toca una para corregirla'}</p></div></header>
-      ${sesiones.length ? `<div class="table-wrap"><table class="table">
+      ${sesiones.length ? `<div class="table-wrap"><table class="table reun-table">
         <thead><tr><th>Fecha</th><th class="num">Presentes</th>${cfg.grupos.map(([, l], k) => `<th class="num${colCls(k)}">${l}</th>`).join('')}${ro ? '' : '<th></th>'}</tr></thead>
         <tbody>${sesiones.map((s, i) => [s, i]).reverse().slice(0, 15).map(([s, i]) => { const c = cuenta(i); return `<tr class="asist-fila" data-sesion="${s.id}" tabindex="0" title="${ro ? 'Ver quiénes vinieron' : 'Corregir esta reunión'}">
           <td class="nowrap"><b>${fecha(s.fecha)}</b>${s.notas ? `<br><small class="muted">${esc(s.notas)}</small>` : ''}</td>
@@ -578,7 +578,7 @@ function renderHogar(root, ctx, grupoId, cabecera, redibujar, soloGrupo = false)
   const ph = (data.personasHogar || []).filter((x) => x.grupoId === g.id).sort((a, b) => (a.tipo === 'visita') - (b.tipo === 'visita') || (!a.activo) - (!b.activo) || a.nombre.localeCompare(b.nombre, 'es'));
   root.insertAdjacentHTML('beforeend', `
     <article class="card">
-      <header class="card-head wrap"><div><h3>${icon('users', 16)} Personas del grupo</h3><p class="muted">${ph.filter((x) => x.activo && x.tipo !== 'visita').length} integrantes${ph.some((x) => x.tipo === 'visita') ? ` · ${ph.filter((x) => x.tipo === 'visita').length} visitas` : ''} · toca a alguien para editarlo</p></div>
+      <header class="card-head wrap"><div><h3>${icon('users', 16)} Personas del grupo</h3><p class="muted">${ph.filter((x) => x.activo && x.tipo !== 'visita').length} integrante${ph.filter((x) => x.activo && x.tipo !== 'visita').length === 1 ? '' : 's'}${ph.some((x) => x.tipo === 'visita') ? ` · ${ph.filter((x) => x.tipo === 'visita').length} visita${ph.filter((x) => x.tipo === 'visita').length === 1 ? '' : 's'}` : ''} · toca a alguien para editarlo</p></div>
         <div class="head-actions">
           ${soloGrupo ? '' : `<button class="btn btn-ghost btn-sm" data-add-miembros>${icon('users', 15)} Agregar miembros</button>`}
           <button class="btn btn-ghost btn-sm" data-add-nomiembro>${icon('plus', 15)} No miembro</button>
