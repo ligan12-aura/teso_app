@@ -40,7 +40,9 @@ const nombreCampo = (k) => CAMPOS[k] || k.replace(/([A-Z])/g, ' $1').replace(/^.
 const cuando = (t) => { const d = new Date(t); const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return `${fecha(local)}, ${d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false })}`; };
 // nombres internos de la configuración, en palabras
 const CONFIG = { presupuestoCategorias: 'presupuesto por tipo de gasto', presupuestosGenerales: 'presupuesto mensual', presupuestoGeneral: 'presupuesto mensual', proTemplo: 'préstamo del templo', saldoInicial: 'saldo inicial', fechaSaldoInicial: 'fecha del saldo inicial' };
-const etiquetaTexto = (e) => String(e || '').replace(/^Configuración: (\w+)$/, (t, k) => (CONFIG[k] ? `Configuración: ${CONFIG[k]}` : t));
+// El servidor guarda la fecha como 21-12-2026: aquí se muestra como en el resto de la app (sirve también para lo ya guardado)
+const etiquetaTexto = (e) => String(e || '').replace(/^Configuración: (\w+)$/, (t, k) => (CONFIG[k] ? `Configuración: ${CONFIG[k]}` : t))
+  .replace(/ · (\d{2})-(\d{2})-(\d{4})$/, (t, d, m, y) => ` · ${fecha(`${y}-${m}-${d}`)}`);
 export const accionTexto = (a) => ACCIONES[a] || 'Modificó datos';
 
 function valor(k, v) {
@@ -91,7 +93,7 @@ export function renderHistorial(body, ctx) {
   const pintar = () => {
     const q = sinTildes(st.q);
     const vis = st.lista.filter((c) => (!st.usuario || c.usuario === st.usuario) &&
-      (!q || coincide(`${c.usuario} ${accionTexto(c.accion)} ${(c.detalle || []).map((d) => `${d.etiqueta} ${(d.campos || []).flat().join(' ')}`).join(' ')}`, q)));
+      (!q || coincide(`${c.usuario} ${accionTexto(c.accion)} ${(c.detalle || []).map((d) => `${d.etiqueta} ${etiquetaTexto(d.etiqueta)} ${(d.campos || []).flat().join(' ')}`).join(' ')}`, q)));
     cont.innerHTML = vis.length ? `<div class="hc-lista">${vis.map(filaHtml).join('')}</div>` : emptyState(st.lista.length ? 'Ningún cambio coincide con la búsqueda' : 'Aún no hay cambios registrados', 'clock');
     mas.hidden = st.fin;
     body.querySelector('[data-hnota]').hidden = st.fin || !(st.q || st.usuario);

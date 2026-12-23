@@ -376,7 +376,10 @@ var TesoCore = (function () {
       if (t === 'Rendiciones') return 'Rendición de ' + nombreDe('Ministerios', r.ministerioId) + ' · ' + labelMes(r.mes);
       if (t === 'Transferencias') return 'Ítem de ' + nombreDe('Ministerios', r.ministerioId) + ' · ' + labelMes(r.mes);
       if (t === 'Config') return 'Configuración: ' + r.id;
-      if (t === 'Inscripciones') return 'Inscripción en ' + nombreDe('Actividades', r.actividadId);
+      if (t === 'Inscripciones') {
+        var quienI = r.nombre || nombreDe('Miembros', r.miembroId) || nombreDe('Integrantes', r.integranteId);
+        return 'Inscripción ' + (quienI ? 'de ' + quienI + ' ' : '') + 'en ' + nombreDe('Actividades', r.actividadId);
+      }
       if (t === 'CompromisosTemplo' || t === 'AportesTemplo') {
         var cE = t === 'AportesTemplo' ? find('CompromisosTemplo', r.compromisoId) : r;
         var quienT = (r.miembroId ? nombreDe('Miembros', r.miembroId) : (cE && cE.nombre) || '') + (r.conyugeId ? ' y ' + nombreDe('Miembros', r.conyugeId) : '');

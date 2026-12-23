@@ -951,7 +951,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .dm-lista li .link-btn { text-align: left; font-weight: 600; color: var(--ink) !important; font-size: 13.5px; }
 .dm-lista li small { grid-column: 1; font-size: 12px; }
 .dm-lista li b { grid-column: 2; grid-row: 1 / span 2; font-variant-numeric: tabular-nums; }
-.dm-total { display: flex; justify-content: space-between; padding: 10px 0 0; font-size: 14px; }
+.dm-total { display: flex; justify-content: space-between; padding: 10px 10px 0 0; font-size: 14px; }
 .dm-chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 420px; overflow: auto; }
 .dm-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 999px; padding: 4px 11px; font: inherit; font-size: 12.5px; cursor: pointer; }
 .dm-chip { transition: border-color .15s ease, background-color .15s ease, transform 140ms var(--ease-out); }
@@ -1406,3 +1406,12 @@ body.is-login .guia-btn { display: none; }
 }
 .modal-head .icon-btn { flex: none; }
 .note + .table-wrap { margin-top: 10px; }
+
+/* Ministerio: "Movimientos" mide lo que tiene (con pocos registros quedaba un gran espacio vacío) */
+.min-dos { align-items: start; }
+/* Celular: nombres de las grillas y teléfonos con área de toque mayor, sin alargar las listas
+   (el margen negativo compensa el relleno) */
+@media (max-width: 960px) {
+  .dg-ficha { padding: 10px 0; margin: -10px 0; }
+  a.link[href^="tel:"] { display: inline-block; padding: 10px 6px; margin: -10px -6px; }
+}

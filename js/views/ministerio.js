@@ -89,7 +89,7 @@ function renderInterno(root, ctx) {
     <article class="kpi kpi-dark"><span class="kpi-label">Saldo al cierre de ${mesNombre(mes)}</span><strong class="kpi-value">${money(r.saldoFinal)}</strong></article>
   </section>
 
-  <section class="grid-2-1">
+  <section class="grid-2-1 min-dos">
     <article class="card">
       <header class="card-head wrap">
         <div><h3>Movimientos de ${mesLargo(mes)}</h3><p class="muted">${movs.length} registro${movs.length === 1 ? '' : 's'}</p></div>

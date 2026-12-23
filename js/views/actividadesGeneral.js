@@ -283,7 +283,7 @@ function renderActividad(root, ctx, aid) {
   <p class="act-meta"><span class="am-item">${icon('clock', 15)} ${cap(fecha(a.fecha))}${a.fechaFin && a.fechaFin !== a.fecha ? ` al ${fecha(a.fechaFin)}` : ''}</span><span class="am-item am-txt">Cuota <b>${esc(textoCuota(a))}</b></span><span class="am-item">${a.estado === 'cerrada' ? '<span class="badge st-open">Cerrada</span>' : '<span class="badge st-ok">Abierta</span>'}</span>${a.descripcion ? `<span class="am-desc muted">${esc(a.descripcion)}</span>` : ''}</p>
   <section class="kpis kpis-4">
     <article class="kpi"><span class="kpi-label">${icon('users', 15)} Personas que van</span><strong class="kpi-value">${personasTot.total}</strong><span class="kpi-sub">${r.ins.length ? `${personasTot.adultos} adulto${personasTot.adultos === 1 ? '' : 's'}${personasTot.ninos ? ` · ${personasTot.ninos} niño${personasTot.ninos === 1 ? '' : 's'}` : ''} · ${r.ins.length} inscrito${r.ins.length === 1 ? '' : 's'}${personasTot.total > r.ins.length ? ` y ${personasTot.total - r.ins.length} carga${personasTot.total - r.ins.length === 1 ? '' : 's'}` : ''}` : 'aún no hay inscritos'}</span></article>
-    <article class="kpi"><span class="kpi-label">${icon('checkCircle', 15)} Cuotas pagadas</span><strong class="kpi-value">${r.pagados} <small class="kpi-pct">de ${r.conCuota}</small></strong><span class="kpi-sub">recaudado ${money(r.cuotas)}${r.porCobrar ? ` · falta <b>${money(r.porCobrar)}</b>` : ''}</span></article>
+    <article class="kpi"><span class="kpi-label">${icon('checkCircle', 15)} Cuotas pagadas</span><strong class="kpi-value">${r.pagados} <small class="kpi-pct">de ${r.conCuota} persona${r.conCuota === 1 ? '' : 's'}</small></strong><span class="kpi-sub">recaudado ${money(r.cuotas)}${r.porCobrar ? ` · falta <b>${money(r.porCobrar)}</b>` : ''}</span></article>
     <article class="kpi"><span class="kpi-label"><i class="dot" style="background:var(--rose)"></i> Gastos</span><strong class="kpi-value">${money(r.gastos)}</strong><span class="kpi-sub">${r.otrosIngresos ? `otros ingresos ${money(r.otrosIngresos)}` : 'asociados a la actividad'}</span></article>
     <article class="kpi kpi-dark"><span class="kpi-label">Resultado de la actividad</span><strong class="kpi-value">${money(r.resultado)}</strong><span class="kpi-sub">${r.resultado < 0 ? 'la diferencia sale de la caja de la iglesia' : 'entradas menos salidas'}</span></article>
   </section>
@@ -549,11 +549,12 @@ function editarInscrito(ctx, a, r, x, nombreIns) {
 
 // lo buscado en los confirmados (se mantiene al guardar, porque la página se vuelve a dibujar)
 let buscaConf = { id: '', q: '' };
-// "Va a todo" o "Va a 3 de 5 partes" (los cobros por el día no cuentan para quien aloja)
+// "Va a todo" o "No va a 2 partes" (los cobros por el día no cuentan para quien aloja). Se dice cuántas faltan y no
+// "3 de 5", porque el total cambia según la persona y parecía un error
 function textoAsistencia(partes, x) {
   const cuentan = partes.filter((pt) => !(pt.tipo === 'dia' && pt.fecha && alojaEnDia(partes, x, pt.fecha)));
   const va = cuentan.filter((pt) => asiste(x, pt)).length;
-  return va === cuentan.length ? 'Va a todo' : va ? `Va a ${va} de ${cuentan.length} partes` : 'No va a ninguna parte';
+  return va === cuentan.length ? 'Va a todo' : va ? `No va a ${cuentan.length - va} parte${cuentan.length - va === 1 ? '' : 's'}` : 'No va a ninguna parte';
 }
 // Asistencia de un inscrito como lista, agrupada por día (más cómoda en el celular que la tabla)
 function asistenciaInscrito(ctx, a, r, x, nombreIns) {
