@@ -59,7 +59,7 @@ const PAGINAS = {
   ],
   'actividades-general': [
     { en: '.min-tabs', titulo: 'Movimientos y Actividades', texto: 'Cambia entre el libro de la tesorería y las actividades de la iglesia.' },
-    { en: 'b:Nueva actividad', titulo: 'Nueva actividad', texto: 'Crea un aniversario o una venta de un día con su cuota (y, si quieres, otra cuota para niños), o un paseo o retiro de varios días (hasta 15) que se cobra por partes: noches, comidas y otros cobros.' },
+    { en: 'b:Nueva actividad', titulo: 'Nueva actividad', texto: 'Crea un aniversario o una venta de un día con su cuota (y, si quieres, otra cuota para niños), o un paseo o retiro de varios días (hasta 15) que se cobra por partes: noches, por el día para quien no aloja, comidas y otros cobros.' },
     { en: '.kpis', titulo: 'Resumen', texto: 'Cuántas actividades hay, lo que entró, lo que salió y el resultado.' },
     { en: '.act-card', titulo: 'Cada actividad', texto: 'Confirmados, cuántos pagaron, entradas, salidas y resultado. Tócala para abrirla.' },
   ],
@@ -68,10 +68,12 @@ const PAGINAS = {
     { en: 'b:Elegir miembros', titulo: 'Elegir miembros', texto: 'Marca de la lista de miembros quiénes van y, al lado de cada uno, cuántos adultos y niños van a su cargo, sin escribir sus nombres: su cuota se suma a la del responsable.' },
     { en: 'b:No miembro', titulo: 'Quien no es miembro', texto: 'Agrega a alguien que no es miembro de la iglesia, solo con su nombre. Marca si es niño para cobrarle el precio de niños.' },
     { en: 't:Confirmados', titulo: 'Confirmados', texto: 'Cuando cada uno pague, toca «Registrar pago»: propone su cuota total y entra como ingreso «Actividades» de la tesorería en esa fecha. Con el lápiz cambias si es niño o sus cargas; con el basurero lo quitas (solo si aún no paga). Si la actividad cambió después del pago, se ve «Falta» o «Pagó de más».' },
+    { en: '[data-buscar-conf]', titulo: 'Buscar confirmado', texto: 'Escribe parte del nombre para encontrar a alguien en la lista.' },
+    { en: '.ins-toca', titulo: 'Asistencia de una persona', texto: 'En una actividad de varios días, toca a un confirmado para marcar a qué partes va, día por día: la cuota cambia al momento. Bajo su nombre se lee «Va a todo» o a cuántas partes no va. Si ya pagó, anula el pago primero.' },
     { en: 't:Entradas y salidas', titulo: 'Entradas y salidas', texto: 'Registra aquí los gastos y otros ingresos de la actividad. Todo queda también en el libro de la tesorería general.' },
-    { en: 't:Resumen de alojamiento', titulo: 'Resumen de alojamiento', texto: 'Cuántas personas duermen cada noche (adultos y niños, con cargas) y su valor, para saber cuánto pagar al lugar. «Copiar resumen» lo deja listo para pegar en WhatsApp.' },
+    { en: 't:Resumen de alojamiento', titulo: 'Resumen de alojamiento', texto: 'Cuántas personas duermen cada noche (adultos y niños, con cargas) y su valor, para saber cuánto pagar al lugar. Si se cobra por el día, muestra aparte a quienes van sin alojar. «Copiar resumen» lo deja listo para pegar en WhatsApp.' },
     { en: 't:Resumen para la cocina', titulo: 'Resumen para la cocina', texto: 'Las porciones de cada desayuno, almuerzo y cena, con su valor. «Copiar resumen» lo deja listo para enviarlo a quien cocina o hace las compras.' },
-    { en: 't:Asistencia por partes', titulo: 'Asistencia por partes', texto: 'En una actividad de varios días, marca a qué noches, comidas y otros cobros va cada persona: su cuota se calcula sola, con la de sus cargas. Usa el buscador para encontrar a alguien; la fila «Van» dice cuántos van a cada parte.' },
+    { en: 't:Asistencia por partes', titulo: 'Asistencia por partes', texto: 'La tabla con todos: marca a qué noches, comidas y otros cobros va cada persona y su cuota se calcula sola, con la de sus cargas. «aloja» indica que no se le cobra por el día. Usa el buscador para encontrar a alguien; la fila «Van» dice cuántos van a cada parte.' },
     { en: 'b:Editar', titulo: 'Editar', texto: 'Cambia las fechas, la cuota o lo que incluye, o cierra la actividad cuando termine. Quien ya pagó no queda inscrito en las partes que agregues.' },
   ],
   actividad: [
