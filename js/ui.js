@@ -127,7 +127,7 @@ export function toast(msg, type = 'ok') {
   host.appendChild(el);
   requestAnimationFrame(() => el.classList.add('in'));
   // El tiempo se pausa con el mouse encima o con la pestaña oculta
-  let restante = type === 'err' ? 5000 : 3000, inicio = 0, timer = 0;
+  let restante = Math.max(type === 'err' ? 5000 : 3000, String(msg).length * 60), inicio = 0, timer = 0;
   const cerrar = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 200); document.removeEventListener('visibilitychange', onVis); };
   const correr = () => { inicio = Date.now(); timer = setTimeout(cerrar, restante); };
   const pausar = () => { clearTimeout(timer); restante = Math.max(800, restante - (Date.now() - inicio)); };
@@ -184,8 +184,9 @@ export function modal({ title, body, submitLabel = 'Guardar', onSubmit, wide = f
       }
     });
     onOpen?.(form, { close });
-    const first = form.querySelector('input:not([type=hidden]):not([type=file]), select, textarea');
-    if (first && window.matchMedia('(min-width: 700px)').matches) setTimeout(() => first.focus(), 60);
+    const first = form.querySelector('input:not([type=hidden]):not([type=file]):not(:disabled), select:not(:disabled), textarea:not(:disabled)');
+    // sin campos que llenar, el foco va a Cerrar para no quedar en la página tapada
+    if (window.matchMedia('(min-width: 700px)').matches) setTimeout(() => { if (first) first.focus(); else if (!wrap.contains(document.activeElement)) wrap.querySelector('[data-close]')?.focus(); }, 60);
   });
 }
 

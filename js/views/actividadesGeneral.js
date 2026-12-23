@@ -128,6 +128,15 @@ function partesPosibles(desde, hasta, tipos) {
   return out;
 }
 
+// Días que se corrió la actividad (0 = no es un traslado): misma duración en otra fecha, o fechas que no se tocan con
+// las anteriores. Misma regla que corrimiento en backend/Core.js
+function corrimiento(desde0, hasta0, desde1, hasta1) {
+  if (!desde0 || !desde1 || !hasta1) return 0;
+  const dias = (x, y) => Math.round((new Date(y + 'T12:00:00') - new Date(x + 'T12:00:00')) / 864e5);
+  const fin0 = hasta0 || desde0, dif = dias(desde0, desde1);
+  return dif && (dias(desde0, fin0) === dias(desde1, hasta1) || desde1 > fin0 || hasta1 < desde0) ? dif : 0;
+}
+
 function editarActividad(ctx, a = null) {
   const partesAct = a ? partesDe(a) : [];
   const varios = partesAct.length > 0;
@@ -136,8 +145,8 @@ function editarActividad(ctx, a = null) {
   partesAct.forEach((pt) => { if (pt.tipo && pt.tipo !== 'otro' && precioTipo[pt.tipo] === undefined) { precioTipo[pt.tipo] = pt.precio; ninoTipo[pt.tipo] = pt.precioNino; } });
   let extras = partesAct.filter((pt) => !pt.tipo || pt.tipo === 'otro').map((pt) => ({ ...pt }));
   const elegidasIni = new Set(partesAct.map((pt) => pt.id));
-  // partes que ya se podían elegir antes de editar: si no estaban marcadas, se quitaron a propósito
-  const posiblesIni = new Set(varios ? partesPosibles(a.fecha, a.fechaFin, [...new Set(partesAct.map((pt) => pt.tipo))]).map((pt) => pt.id) : []);
+  // partes que venían marcadas por la regla del primer/último día: si no están, se quitaron a propósito
+  const posiblesIni = new Set(varios ? partesPosibles(a.fecha, a.fechaFin, [...new Set(partesAct.map((pt) => pt.tipo))]).filter((pt) => pt.defecto).map((pt) => pt.id) : []);
   const fmt = (v) => (v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('es-CL'));
   return modal({
     title: a ? 'Editar actividad' : 'Nueva actividad de la iglesia',
@@ -195,13 +204,19 @@ function editarActividad(ctx, a = null) {
       const nino = (k) => { const v = f.querySelector(`[data-nino="${k}"]`).value.trim(); return v === '' ? null : pesos(v); };
       const posibles = () => partesPosibles(f.desde.value, f.hasta.value, tipos());
       const diasRango = () => (f.desde.value && f.hasta.value ? Math.round((new Date(f.hasta.value + 'T12:00:00') - new Date(f.desde.value + 'T12:00:00')) / 864e5) + 1 : 0);
+      // si la actividad se trasladó, cada parte equivale a la misma de las fechas anteriores
+      const idAntes = (id) => {
+        const dif = varios ? corrimiento(a.fecha, a.fechaFin, f.desde.value, f.hasta.value) : 0;
+        return dif ? id.replace(/\d{4}-\d{2}-\d{2}$/, (d) => sumarDia(d, -dif)) : id;
+      };
       const pintar = () => {
         const lista = posibles();
         f.querySelector('[data-partes]').innerHTML = lista.length ? lista.map((pt) => {
-          const on = marcadas.has(pt.id) ? marcadas.get(pt.id) : (elegidasIni.has(pt.id) || (!posiblesIni.has(pt.id) && pt.defecto));
+          const ant = idAntes(pt.id);
+          const on = marcadas.has(ant) ? marcadas.get(ant) : (elegidasIni.has(ant) || (!posiblesIni.has(ant) && pt.defecto));
           return `<li><label class="check"><input type="checkbox" data-parte="${pt.id}" ${on ? 'checked' : ''}> ${esc(pt.nombre)}</label><span class="muted">${money(precio(pt.tipo))}${nino(pt.tipo) !== null ? ` · niños ${nino(pt.tipo) ? money(nino(pt.tipo)) : 'gratis'}` : ''}</span></li>`;
         }).join('') + (diasRango() > 15 ? `<li class="act-aviso">${icon('alert', 14)} La actividad puede durar hasta 15 días.</li>` : '') : `<li class="muted">${f.hasta.value ? 'Marca qué incluye la actividad.' : 'Elige la fecha de término.'}</li>`;
-        f.querySelectorAll('[data-parte]').forEach((c) => c.addEventListener('change', () => { marcadas.set(c.dataset.parte, c.checked); total(); }));
+        f.querySelectorAll('[data-parte]').forEach((c) => c.addEventListener('change', () => { marcadas.set(idAntes(c.dataset.parte), c.checked); total(); }));
         f.querySelector('[data-extras]').innerHTML = extras.map((x, i) => `<div class="form-row act-extra">
           <label class="field"><span>Otro cobro</span><input data-ex-nombre="${i}" maxlength="60" value="${esc(x.nombre || '')}" placeholder="Ej: Transporte"></label>
           <label class="field"><span>Precio</span><input data-ex-precio="${i}" inputmode="numeric" value="${fmt(x.precio)}" placeholder="0"></label>
@@ -225,6 +240,7 @@ function editarActividad(ctx, a = null) {
           ? `Actividad completa por persona: <b>${money(suma({}))}</b> alojando · <b>${money(suma({ sinPartes: noches.map((pt) => pt.id).join(',') }))}</b> sin alojar`
           : `Actividad completa por persona: <b>${money(suma({}))}</b> (${n} parte${n === 1 ? '' : 's'})`;
       };
+      f._sinNombre = () => extras.some((x) => !String(x.nombre || '').trim() && (x.precio || x.precioNino));
       f._partes = () => [...elegidas(), ...extras.filter((x) => String(x.nombre || '').trim()).map((x, i) => ({ id: x.id || `otro-${Date.now().toString(36)}-${i}`, tipo: 'otro', nombre: x.nombre, precio: x.precio || 0, precioNino: x.precioNino ?? null }))];
       f.querySelector('[data-extra]').addEventListener('click', () => { extras.push({ nombre: '', precio: 0, precioNino: null }); pintar(); });
       [f.desde, f.hasta].forEach((i) => i.addEventListener('change', pintar));
@@ -241,6 +257,7 @@ function editarActividad(ctx, a = null) {
         if (!d.desde || !d.hasta) throw new Error('Elige el rango de fechas');
         if (d.hasta < d.desde) throw new Error('La fecha de término debe ser igual o posterior a la de inicio');
         if (Math.round((new Date(d.hasta + 'T12:00:00') - new Date(d.desde + 'T12:00:00')) / 864e5) + 1 > 15) throw new Error('La actividad puede durar hasta 15 días');
+        if (f._sinNombre()) throw new Error('Escribe el nombre del otro cobro, o quítalo');
         const partes = f._partes();
         if (!partes.length) throw new Error('Marca al menos una parte de la actividad');
         Object.assign(out, { fecha: d.desde, fechaFin: d.hasta, partes, cuota: 0 });
@@ -249,7 +266,8 @@ function editarActividad(ctx, a = null) {
         Object.assign(out, { fecha: d.fecha, cuota: pesos(d.cuota), ninosDistinta: f.ninosDistinta.checked, cuotaNinos: pesos(d.cuotaNinos), partes: [] });
       }
       const r = await call('saveActividad', out);
-      toast(a ? 'Actividad actualizada' : 'Actividad creada');
+      const nf = r.pagadosFuera || 0;
+      toast(!a ? 'Actividad creada' : nf ? `Actividad actualizada. ${nf === 1 ? '1 persona que ya pagó no quedó' : `${nf} personas que ya pagaron no quedaron`} en lo que agregaste. Si corresponde cobrarlo, anula el pago y regístralo de nuevo.` : 'Actividad actualizada');
       // primero se recargan los datos y después se abre la actividad nueva (así ya existe al mostrarla)
       await ctx.refresh();
       if (!a) location.hash = `#/general/actividad/${r.id}`;
@@ -583,7 +601,9 @@ function asistenciaInscrito(ctx, a, r, x, nombreIns) {
           c.disabled = pagado || aloja;
           c.closest('li').classList.toggle('no-aplica', !!aloja);
           const p = precioParte(x, pt);
-          c.closest('label').querySelector('[data-precio-pt]').textContent = aloja ? 'aloja, no se cobra' : p ? money(p) : 'gratis';
+          const txt = aloja ? 'aloja, no se cobra' : p ? money(p) : 'gratis';
+          c.closest('label').querySelector('[data-precio-pt]').textContent = txt;
+          c.setAttribute('aria-label', `${pt.nombre}, ${txt}`);
         });
         const total = cuotaPersona(a, y) + cuotaCargas(a, y);
         f.querySelector('[data-total-asis]').innerHTML = `Cuota${nCargas(x) ? ' con sus cargas' : ''}: <b>${money(total)}</b>${adulto ? ` <span class="muted">(la paga ${esc(nombreIns(adulto))})</span>` : ''}`;
@@ -595,6 +615,7 @@ function asistenciaInscrito(ctx, a, r, x, nombreIns) {
       await call('saveInscripcionGeneral', { actividadId: a.id, id: x.id, nombre: x.miembroId ? '' : x.nombre, nino: x.nino === 'si', cargoDe: x.cargoDe || '', sinPartes: [...sin] });
       toast('Asistencia guardada');
       await ctx.refresh();
+      document.querySelector(`[data-asistencia="${x.id}"]`)?.focus({ preventScroll: true });
     }
   });
 }

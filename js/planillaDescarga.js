@@ -60,7 +60,7 @@ const CLAVE_SEL = 'teso_planilla_secciones';
 
 function elegirContenido(data) {
   const actual = Number(data.hoy.slice(0, 4));
-  const conAnio = [...data.movGenerales.map((m) => m.fecha), ...(data.diezmos || []).map((d) => d.mes || d.fecha), ...(data.aportesTemplo || []).map((a) => a.mes)];
+  const conAnio = [...data.movGenerales.map((m) => m.fecha), ...(data.diezmos || []).map((d) => d.mes || d.fecha), ...(data.aportesTemplo || []).map((a) => a.mes), ...(data.actividades || []).filter((a) => !a.ministerioId).map((a) => a.fecha)];
   const anios = [...new Set([actual, ...conAnio.map((f) => Number(String(f).slice(0, 4)))])].filter((y) => y > 2000).sort((a, b) => b - a);
   let previas = ['tesoreria'];
   try { const v = JSON.parse(localStorage.getItem(CLAVE_SEL) || 'null'); if (Array.isArray(v) && v.length) previas = v; } catch { /* sin almacenamiento */ }

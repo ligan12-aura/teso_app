@@ -359,8 +359,24 @@ var TesoCore = (function () {
       }).filter(function (c) { return c.detalle.length > 0; });
     }
     function nombreDe(t, id) { var r = id && cargar(t).porId[String(id)]; return r ? r.nombre : ''; }
-    function valorLegible(k, v) {
+    // partes de una actividad, en palabras: "Noche sábado 23"; si la parte ya no existe, por su tipo y fecha
+    function nombresPartes(actividadId, ids) {
+      var a = find('Actividades', actividadId), nom = {};
+      (a ? partesDe(a) : []).forEach(function (x) { nom[x.id] = x.nombre; });
+      var T = { noche: 'Noche', dia: 'Por el día', desayuno: 'Desayuno', almuerzo: 'Almuerzo', cena: 'Cena' };
+      return String(ids).split(',').filter(Boolean).map(function (id) {
+        var m = /^([a-z]+)-(\d{4})-(\d{2})-(\d{2})$/.exec(id);
+        return nom[id] || (m && T[m[1]] ? T[m[1]] + ' ' + m[4] + '-' + m[3] : 'otro cobro');
+      }).join(', ');
+    }
+    function valorLegible(k, v, r) {
       if (v === undefined || v === null) v = '';
+      if (k === 'sinPartes' && v) { v = nombresPartes(r && r.actividadId, v); return v.length > 240 ? v.slice(0, 239) + '\u2026' : v; }
+      if (k === 'partes' && v) {
+        var lp = partesDe({ partes: v });
+        return lp.length + (lp.length === 1 ? ' parte' : ' partes') + ' · $' + String(cuotaPersona({ partes: v }, {})).replace(/\B(?=(\d{3})+$)/g, '.') + ' completo';
+      }
+      if (k === 'cargoDe' && v) { var ad = find('Inscripciones', v); v = ad ? ad.nombre || nombreDe('Miembros', ad.miembroId) || v : v; }
       if ((k === 'miembroId' || k === 'conyugeId' || k === 'miembroId2') && v) v = nombreDe('Miembros', v) || v;
       else if (k === 'ministerioId' && v) v = nombreDe('Ministerios', v) || v;
       else if (k === 'ministerioIds' && v) v = String(v).split(',').map(function (x) { x = x.trim(); return nombreDe('Ministerios', x) || x; }).filter(Boolean).join(', ');
@@ -395,13 +411,13 @@ var TesoCore = (function () {
       var r = despues || antes, campos = [];
       if (op === 'editar') {
         TABLES[t].forEach(function (k) {
-          if (!NO_REGISTRAR[k] && String(antes[k]) !== String(despues[k])) campos.push([k, valorLegible(k, antes[k]), valorLegible(k, despues[k])]);
+          if (!NO_REGISTRAR[k] && String(antes[k]) !== String(despues[k])) campos.push([k, valorLegible(k, antes[k], antes), valorLegible(k, despues[k], despues)]);
         });
         if (t === 'Usuarios' && antes.hash !== despues.hash) campos.push(['contraseña', '***', '(cambiada)']);
         if (!campos.length) return; // nada visible cambió (p. ej. solo la fecha de actualización)
       } else {
         CLAVES.forEach(function (k) {
-          if (TABLES[t].indexOf(k) >= 0 && r[k] !== '' && r[k] !== 0 && r[k] !== undefined) campos.push(op === 'crear' ? [k, '', valorLegible(k, r[k])] : [k, valorLegible(k, r[k]), '']);
+          if (TABLES[t].indexOf(k) >= 0 && r[k] !== '' && r[k] !== 0 && r[k] !== undefined) campos.push(op === 'crear' ? [k, '', valorLegible(k, r[k], r)] : [k, valorLegible(k, r[k], r), '']);
         });
       }
       registro.n++;
@@ -1386,30 +1402,79 @@ var TesoCore = (function () {
         cuota = 0; ninosDistinta = ''; cuotaNinos = 0;
       }
       var now = env.now();
-      // quien ya pagó (y las cargas con nombre de quien ya pagó) no queda inscrito en las partes nuevas:
-      // su cuota pagada no cambia al agregar partes o alargar las fechas
-      if (actual && partesTxt) {
-        var antiguas = {};
-        partesDe(actual).forEach(function (x) { antiguas[x.id] = 1; });
-        var nuevas = JSON.parse(partesTxt).filter(function (x) { return !antiguas[x.id]; }).map(function (x) { return x.id; });
-        if (nuevas.length) {
-          var insAct = all('Inscripciones').filter(function (x) { return x.actividadId === actual.id; });
-          var pagoDe = {};
-          insAct.forEach(function (x) { pagoDe[x.id] = !!x.movId; });
-          insAct.forEach(function (x) {
-            if (!(x.movId || (x.cargoDe && pagoDe[x.cargoDe]))) return;
-            var sin = String(x.sinPartes || '').split(',').filter(Boolean);
-            nuevas.forEach(function (id) { if (sin.indexOf(id) < 0) sin.push(id); });
-            update('Inscripciones', x.id, { sinPartes: sin.join(','), actualizadoEn: now });
-          });
-        }
-      }
       var d = {
         ministerioId: m.id, nombre: nombre, fecha: p.fecha, cuota: cuota, descripcion: String(p.descripcion || '').trim().slice(0, 300),
         estado: p.estado === 'cerrada' ? 'cerrada' : 'abierta', ninosDistinta: ninosDistinta, cuotaNinos: cuotaNinos, fechaFin: fechaFin, partes: partesTxt, actualizadoEn: now
       };
-      if (actual) return update('Actividades', actual.id, d);
+      if (actual) {
+        var previa = Object.assign({}, actual);
+        var guardada = update('Actividades', actual.id, d);
+        // cuántos de los que ya pagaron quedaron fuera de lo que se agregó (para avisarlo en la página)
+        return Object.assign({}, guardada, { pagadosFuera: partesTxt ? ajustarAsistencia(previa, guardada, now) : 0 });
+      }
       return insert('Actividades', Object.assign(d, { id: uid(), creadoPor: user.id, creadoEn: now }));
+    }
+    function sumarDias(f, n) { var x = new Date(f + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+    // Días que se corrió la actividad (0 = no es un traslado): misma duración en otra fecha, o fechas que no se tocan
+    // con las anteriores. Misma regla que corrimiento en js/views/actividadesGeneral.js
+    function corrimiento(desde0, hasta0, desde1, hasta1) {
+      var dias = function (x, y) { return Math.round((new Date(y + 'T12:00:00Z') - new Date(x + 'T12:00:00Z')) / 864e5); };
+      var dif = dias(desde0, desde1);
+      if (!dif) return 0;
+      return dias(desde0, hasta0) === dias(desde1, hasta1) || desde1 > hasta0 || hasta1 < desde0 ? dif : 0;
+    }
+    // Al editar las partes o las fechas, cada inscrito conserva su asistencia:
+    // - si la actividad se trasladó, sus partes pasan a las mismas de las fechas nuevas;
+    // - quien ya pagó (con sus cargas) solo queda en las partes nuevas si no le sube la cuota;
+    // - un cobro "por el día" nuevo no se suma los días en que la persona ya no iba a nada.
+    function ajustarAsistencia(antes, ahora, now) {
+      var viejas = partesDe(antes), partes = partesDe(ahora);
+      if (!viejas.length) return 0; // antes era de un día con cuota única: todos van a todo y se ve si a alguien le falta
+      var dif = corrimiento(antes.fecha, antes.fechaFin || antes.fecha, ahora.fecha, ahora.fechaFin || ahora.fecha);
+      var idNuevo = {}, conocidas = {};
+      viejas.forEach(function (v) {
+        var fechaN = v.fecha ? sumarDias(v.fecha, dif) : '';
+        var n = dif && v.fecha ? partes.filter(function (x) { return x.tipo === v.tipo && x.fecha === fechaN; })[0] : partes.filter(function (x) { return x.id === v.id; })[0];
+        if (n) { idNuevo[v.id] = n.id; conocidas[n.id] = 1; }
+      });
+      var nuevas = partes.filter(function (x) { return !conocidas[x.id]; });
+      if (!dif && !nuevas.length) return 0;
+      var lista = all('Inscripciones').filter(function (x) { return x.actividadId === ahora.id; });
+      var sinDe = {}, conNuevas = {};
+      lista.forEach(function (x) {
+        var sinAntes = String(x.sinPartes || '').split(',').filter(Boolean);
+        // sin traslado se dejan también las partes que ya no están, por si se vuelven a poner
+        var sin = sinAntes.map(function (id) { return idNuevo[id] || (dif ? '' : id); }).filter(Boolean);
+        sinDe[x.id] = sin;
+        var iba = viejas.some(function (v) { return sinAntes.indexOf(v.id) < 0; });
+        conNuevas[x.id] = sin.concat(nuevas.filter(function (n) {
+          if (sin.indexOf(n.id) >= 0) return false;
+          if (!iba) return true; // quien no iba a nada sigue sin ir
+          if (n.tipo !== 'dia' || !n.fecha || alojaEnDia(partes, sin, n.fecha)) return false;
+          var otras = partes.filter(function (y) { return y.fecha === n.fecha && y.tipo !== 'dia' && y.tipo !== 'noche'; });
+          // un día sin comidas (p. ej. el de llegada) se cobra solo a quien va a todas las demás
+          var falta = function (y) { return sin.indexOf(y.id) >= 0; };
+          return otras.length ? otras.every(falta) : partes.some(function (y) { return y.fecha && y.tipo !== 'dia' && y.tipo !== 'noche' && falta(y); });
+        }).map(function (n) { return n.id; }));
+      });
+      var fuera = 0;
+      var totalCon = function (x, sines) {
+        var como = function (h) { return Object.assign({}, h, { sinPartes: sines[h.id].join(',') }); };
+        return cuotaPersona(ahora, como(x)) + cuotaCargas(ahora, como(x)) + lista.filter(function (h) { return h.cargoDe === x.id; }).reduce(function (s, h) { return s + cuotaPersona(ahora, como(h)); }, 0);
+      };
+      lista.filter(function (x) { return x.movId; }).forEach(function (x) {
+        var grupo = [x].concat(lista.filter(function (h) { return h.cargoDe === x.id; }));
+        var sinNuevas = {};
+        grupo.forEach(function (h) { sinNuevas[h.id] = sinDe[h.id].concat(nuevas.map(function (n) { return n.id; }).filter(function (id) { return sinDe[h.id].indexOf(id) < 0; })); });
+        if (totalCon(x, conNuevas) <= Math.max(Number(x.pagoMonto) || 0, totalCon(x, sinNuevas))) return;
+        grupo.forEach(function (h) { conNuevas[h.id] = sinNuevas[h.id]; });
+        fuera++;
+      });
+      lista.forEach(function (x) {
+        var txt = conNuevas[x.id].join(',');
+        if (txt !== String(x.sinPartes || '')) update('Inscripciones', x.id, { sinPartes: txt, actualizadoEn: now });
+      });
+      return fuera;
     }
     function deleteActividad(user, p) {
       var a = actividadDe(user, p.id);

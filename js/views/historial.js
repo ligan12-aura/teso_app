@@ -32,7 +32,8 @@ const CAMPOS = {
   celular: 'Celular', email: 'Correo', email2: 'Correo alternativo', activo: 'Activo', archivoId: 'Comprobante', habilitadoDiezmo: 'Habilitado para diezmar', habilitadoDesde: 'Habilitado desde',
   fechaIngreso: 'Fecha de ingreso', fechaBaja: 'Fecha de baja', itemMensual: 'Ítem mensual', presupuestoMensual: 'Presupuesto', presentes: 'Presentes', cuota: 'Cuota',
   comentarioLider: 'Comentario del líder', comentarioTesorero: 'Comentario del tesorero', pagoMonto: 'Pago', fechaPago: 'Fecha de pago', ministerioIds: 'Ministerios', grupoId: 'Discipulado',
-  compromisoId: 'Compromiso', desde: 'Desde', hasta: 'Hasta', movGeneralId: 'Ingreso en la caja', refId: 'Referencia', origen: 'Origen'
+  compromisoId: 'Compromiso', desde: 'Desde', hasta: 'Hasta', movGeneralId: 'Ingreso en la caja', refId: 'Referencia', origen: 'Origen',
+  fechaFin: 'Fecha de término', partes: 'Partes', sinPartes: 'No va a', nino: 'Niño', cargoDe: 'A cargo de', cargasAdultos: 'Adultos a su cargo', cargasNinos: 'Niños a su cargo', ninosDistinta: 'Otra cuota para niños', cuotaNinos: 'Cuota de niños'
 };
 const OP = { crear: 'Creó', editar: 'Editó', borrar: 'Eliminó' };
 const ROL = { admin: 'Administrador', tesorero: 'Tesorero', pastor: 'Pastor', secretaria: 'Secretaría', lider: 'Líder', discipulado: 'Líder de discipulado' };
@@ -47,13 +48,16 @@ export const accionTexto = (a) => ACCIONES[a] || 'Modificó datos';
 
 function valor(k, v) {
   if (v === '') return '<i class="muted">vacío</i>';
+  // registros antiguos: traían los datos internos de las partes
+  if (k === 'partes' && String(v).startsWith('[')) return 'lista de partes';
+  if (k === 'sinPartes') v = String(v).replace(/(noche|dia|desayuno|almuerzo|cena)-\d{4}-(\d{2})-(\d{2})/g, (t, tipo, m, d) => `${tipo === 'dia' ? 'Por el día' : cap(tipo)} ${d}-${m}`).replace(/,(?! )/g, ', ');
   if (k === 'presentes') return `${String(v).split(',').filter(Boolean).length} presentes`;
   if (k === 'archivoId') return v ? 'adjunto' : 'sin adjunto';
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return esc(fecha(v));
   if (typeof v === 'string' && /^\d{4}-\d{2}$/.test(v)) return esc(cap(mesLargo(v)));
   if (v === true || v === 'si') return 'sí';
   if (v === false || v === 'no') return 'no';
-  if (k === 'monto' || k === 'itemMensual' || k === 'presupuestoMensual' || k === 'cuota' || k === 'pagoMonto') return `$${Number(v).toLocaleString('es-CL')}`;
+  if (k === 'monto' || k === 'itemMensual' || k === 'presupuestoMensual' || k === 'cuota' || k === 'cuotaNinos' || k === 'pagoMonto') return `$${Number(v).toLocaleString('es-CL')}`;
   return esc(v);
 }
 

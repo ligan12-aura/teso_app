@@ -157,16 +157,18 @@ export function hojaActividades(wb, data, anio) {
     const t = ws.getRow(r++);
     t.getCell(1).value = `${a.nombre} · ${a.fecha}${a.fechaFin ? ' al ' + a.fechaFin : ''}`;
     t.getCell(1).font = { name: FUENTE, size: 12, bold: true, color: { argb: C.navy } };
-    const cols = ['Inscrito', 'Niño', 'Cargas / a cargo de', ...(partes.length ? partes.map((pt) => `${pt.nombre} ($${Number(pt.precio || 0).toLocaleString('es-CL')})`) : ['Cuota']), 'Cuota con cargas', 'Pagado'];
+    const cols = ['Inscrito', 'Niño', 'Cargas / a cargo de', ...(partes.length ? partes.map((pt) => `${pt.nombre} ($${Number(pt.precio || 0).toLocaleString('es-CL')})`) : ['Cuota']), 'Cuota con cargas', 'Pagado', 'Diferencia'];
     encabezado(ws, r++, cols, { height: 34 });
     const orden = [...ins].sort((x, y) => (x.cargoDe ? nombre(insId[x.cargoDe] || {}) + '1' : nombre(x) + '0').localeCompare(y.cargoDe ? nombre(insId[y.cargoDe] || {}) + '1' : nombre(y) + '0', 'es'));
     orden.forEach((x, k) => {
       const row = ws.getRow(r++);
       const adulto = x.cargoDe && insId[x.cargoDe];
+      const total = cuotaTotal(a, ins, x), dif = x.movId ? total - (Number(x.pagoMonto) || 0) : 0;
       const vals = [(adulto ? '   ↳ ' : '') + nombre(x), x.nino === 'si' ? 'Sí' : '', adulto ? 'a cargo de ' + nombre(adulto) : nCargas(x) ? '+ ' + textoCargas(x) : '',
         ...(partes.length ? partes.map((pt) => (seCobra(partes, x, pt) ? '✓' : pt.tipo === 'dia' && asiste(x, pt) ? 'aloja' : '')) : [cuotaPersona(a, x)]),
-        adulto ? '' : cuotaTotal(a, ins, x),
-        x.movId ? x.pagoMonto : adulto ? (adulto.movId ? 'pagado con ' : 'lo paga ') + nombre(adulto).split(' ')[0] : 'Pendiente'];
+        adulto ? '' : total,
+        x.movId ? x.pagoMonto : adulto ? (adulto.movId ? 'pagado con ' : 'lo paga ') + nombre(adulto).split(' ')[0] : total ? 'Pendiente' : 'Sin cuota',
+        dif ? `${dif > 0 ? 'Falta' : 'De más'} $${Math.abs(dif).toLocaleString('es-CL')}` : ''];
       row.values = vals;
       for (let i = 1; i <= vals.length; i++) {
         const c = row.getCell(i);
@@ -179,8 +181,8 @@ export function hojaActividades(wb, data, anio) {
     });
     if (partes.length) {
       const row = ws.getRow(r++);
-      row.values = ['Van (con cargas)', '', '', ...partes.map((pt) => ins.filter((x) => seCobra(partes, x, pt)).reduce((s, x) => s + 1 + nCargas(x), 0)), '', ''];
-      for (let i = 1; i <= 5 + partes.length; i++) { const c = row.getCell(i); c.font = { name: FUENTE, size: 10, bold: true, color: { argb: C.navy } }; c.fill = fill(C.goldSoft); c.alignment = { horizontal: i > 3 ? 'center' : 'left' }; }
+      row.values = ['Van (con cargas)', '', '', ...partes.map((pt) => ins.filter((x) => seCobra(partes, x, pt)).reduce((s, x) => s + 1 + nCargas(x), 0)), '', '', ''];
+      for (let i = 1; i <= 6 + partes.length; i++) { const c = row.getCell(i); c.font = { name: FUENTE, size: 10, bold: true, color: { argb: C.navy } }; c.fill = fill(C.goldSoft); c.alignment = { horizontal: i > 3 ? 'center' : 'left' }; }
     }
     r++;
   });
