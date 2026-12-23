@@ -275,6 +275,7 @@ function renderActividad(root, ctx, aid) {
   const cuotasMovs = r.movs.filter((x) => x.origen === 'cuota');
   const otros = r.movs.filter((x) => x.origen !== 'cuota').sort((x, y) => (y.fecha + y.creadoEn).localeCompare(x.fecha + x.creadoEn));
 
+  const partesAct = partesDe(a);
   root.innerHTML = `
   ${cabecera('actividades', esc(a.nombre), `
     <button class="btn btn-ghost" data-editar>${icon('edit', 16)} Editar</button>
@@ -291,7 +292,9 @@ function renderActividad(root, ctx, aid) {
     <article class="card">
       <header class="card-head wrap"><div><h3>Confirmados</h3><p class="muted">Registra el pago cuando cada uno entregue su cuota: entra como ingreso “Actividades” de la tesorería general con esa fecha</p></div>
         <div class="head-actions"><button class="btn btn-primary btn-sm" data-confirmar>${icon('users', 16)} Elegir miembros</button><button class="btn btn-ghost btn-sm" data-nomiembro>${icon('plus', 15)} No miembro</button></div></header>
-      ${ins.length ? `<ul class="ins-list">${ins.map((x) => {
+      ${ins.length ? `<div class="pick-tools"><div class="search">${icon('search', 16)}<input type="search" placeholder="Buscar confirmado…" value="${esc(buscaConf.id === a.id ? buscaConf.q : '')}" data-buscar-conf aria-label="Buscar confirmado"></div></div>
+      <p class="muted small" data-sin-conf hidden>Nadie coincide con la búsqueda.</p>
+      <ul class="ins-list">${ins.map((x) => {
         const m = mb[x.miembroId];
         const adulto = x.cargoDe && r.ins.find((y) => y.id === x.cargoDe);
         const cargas = cargasDe(r.ins, x);
@@ -304,8 +307,8 @@ function renderActividad(root, ctx, aid) {
           : x.movId ? `<div class="ins-pago"><span class="badge st-ok">${icon('check', 13)} Pagó ${money(x.pagoMonto)}</span>${total > (Number(x.pagoMonto) || 0) ? `<span class="badge st-obs" title="La actividad cambió después del pago: anula el pago y regístralo de nuevo por el total">Falta ${money(total - x.pagoMonto)}</span>` : total < (Number(x.pagoMonto) || 0) ? `<span class="badge st-open" title="La actividad cambió después del pago">Pagó ${money(x.pagoMonto - total)} de más</span>` : ''}<small class="muted">${fecha(x.fechaPago)}</small><button class="link-btn" data-anular="${x.id}">Anular</button></div>`
           : !total ? `<div class="ins-pago"><span class="badge st-open">Sin cuota</span></div>`
           : `<div class="ins-pago"><span class="badge st-obs">Pendiente · ${money(total)}</span><button class="btn btn-soft-green btn-sm" data-pagar="${x.id}">${icon('down', 15)} Registrar pago</button></div>`;
-        return `<li class="${adulto ? 'ins-carga' : ''}">
-          <div><b>${adulto ? '↳ ' : ''}${esc(nombreIns(x))}</b>${etiquetas}<button class="icon-btn sm" data-editar-ins="${x.id}" title="Niño, cargas y nombre" aria-label="Editar inscrito">${icon('edit', 14)}</button>${!x.movId && !(adulto && adulto.movId) ? `<button class="icon-btn sm danger" data-quitar-ins="${x.id}" title="Quitar de la actividad" aria-label="Quitar a ${esc(nombreIns(x))} de la actividad">${icon('trash', 14)}</button>` : ''}${sub ? `<br><small class="muted">${sub}</small>` : ''}</div>
+        return `<li class="${adulto ? 'ins-carga' : ''}${partesAct.length ? ' ins-toca' : ''}" data-ins="${x.id}" data-nombre="${esc(sinTildes(nombreIns(x) + (adulto ? ' ' + nombreIns(adulto) : '')))}">
+          <div><b>${adulto ? '↳ ' : ''}${esc(nombreIns(x))}</b>${etiquetas}<button class="icon-btn sm" data-editar-ins="${x.id}" title="Niño, cargas y nombre" aria-label="Editar inscrito">${icon('edit', 14)}</button>${!x.movId && !(adulto && adulto.movId) ? `<button class="icon-btn sm danger" data-quitar-ins="${x.id}" title="Quitar de la actividad" aria-label="Quitar a ${esc(nombreIns(x))} de la actividad">${icon('trash', 14)}</button>` : ''}${sub ? `<br><small class="muted">${sub}</small>` : ''}${partesAct.length ? `<br><button type="button" class="link-btn ins-asis" data-asistencia="${x.id}" aria-label="Asistencia de ${esc(nombreIns(x))}: ${textoAsistencia(partesAct, x)}">${icon('checkCircle', 14)} ${textoAsistencia(partesAct, x)}</button>` : ''}</div>
           ${pago}
         </li>`;
       }).join('')}</ul>` : emptyState('Aún no hay confirmados. Usa <b>Elegir miembros</b> o agrega a quien <b>no es miembro</b>.', 'users')}
@@ -357,6 +360,24 @@ function renderActividad(root, ctx, aid) {
     try { await navigator.clipboard.writeText(textoAlojamiento(a, r)); toast('Resumen copiado: pégalo en WhatsApp o donde quieras'); }
     catch { toast('No se pudo copiar. Mantén presionado el texto para copiarlo.', 'err'); }
   });
+  // buscador de los confirmados
+  const buscarC = root.querySelector('[data-buscar-conf]');
+  if (buscarC) {
+    const filtrarC = () => {
+      const q = buscarC.value;
+      buscaConf = { id: a.id, q };
+      const filas = [...root.querySelectorAll('.ins-list li')];
+      filas.forEach((li) => { li.hidden = !!q && !coincide(li.dataset.nombre, q); });
+      root.querySelector('[data-sin-conf]').hidden = !q || filas.some((li) => !li.hidden);
+    };
+    buscarC.addEventListener('input', filtrarC);
+    if (buscarC.value) filtrarC();
+  }
+  // tocar a un confirmado abre su asistencia por partes (los botones de la fila siguen haciendo lo suyo)
+  root.querySelectorAll('.ins-toca').forEach((li) => li.addEventListener('click', (e) => {
+    if (e.target.closest('button') && !e.target.closest('[data-asistencia]')) return;
+    asistenciaInscrito(ctx, a, r, r.ins.find((y) => y.id === li.dataset.ins), nombreIns);
+  }));
   // buscador de la asistencia por partes
   const buscarP = root.querySelector('[data-buscar-partes]');
   if (buscarP) {
@@ -521,6 +542,57 @@ function editarInscrito(ctx, a, r, x, nombreIns) {
       if (f.cargasAdultos) { out.cargasAdultos = +f.cargasAdultos.value || 0; out.cargasNinos = +f.cargasNinos.value || 0; }
       await call('saveInscripcionGeneral', out);
       toast(x ? 'Inscrito actualizado' : 'Agregado a la actividad');
+      await ctx.refresh();
+    }
+  });
+}
+
+// lo buscado en los confirmados (se mantiene al guardar, porque la página se vuelve a dibujar)
+let buscaConf = { id: '', q: '' };
+// "Va a todo" o "Va a 3 de 5 partes" (los cobros por el día no cuentan para quien aloja)
+function textoAsistencia(partes, x) {
+  const cuentan = partes.filter((pt) => !(pt.tipo === 'dia' && pt.fecha && alojaEnDia(partes, x, pt.fecha)));
+  const va = cuentan.filter((pt) => asiste(x, pt)).length;
+  return va === cuentan.length ? 'Va a todo' : va ? `Va a ${va} de ${cuentan.length} partes` : 'No va a ninguna parte';
+}
+// Asistencia de un inscrito como lista, agrupada por día (más cómoda en el celular que la tabla)
+function asistenciaInscrito(ctx, a, r, x, nombreIns) {
+  const partes = partesDe(a);
+  const adulto = x.cargoDe && r.ins.find((y) => y.id === x.cargoDe);
+  const pagado = !!(x.movId || adulto?.movId);
+  const sin = new Set(String(x.sinPartes || '').split(',').filter(Boolean));
+  const dias = [...new Set(partes.map((pt) => pt.fecha || ''))].sort((p, q) => (p || '9').localeCompare(q || '9'));
+  const corto = (pt) => { const t = pt.fecha && TIPOS_PARTE.find(([k]) => k === pt.tipo); return t ? (pt.tipo === 'dia' ? 'Por el día, sin alojar' : t[2]) : pt.nombre; };
+  return modal({
+    title: `Asistencia · ${esc(nombreIns(x))}`,
+    body: `
+      ${pagado ? `<p class="asis-aviso">${icon('alert', 15)} <span>La cuota ya está pagada${x.movId ? '' : ` con la de ${esc(nombreIns(adulto))}`}. Para cambiar la asistencia, anula el pago primero.</span></p>` : ''}
+      ${nCargas(x) ? `<p class="muted small">Sus cargas (${esc(textoCargas(x))}) van a las mismas partes.</p>` : ''}
+      ${dias.map((f) => `${dias.length > 1 ? `<h4 class="act-sub">${f ? cap(diaTxt(f)) : 'Otros cobros'}</h4>` : ''}<ul class="asis-lista">${partes.filter((pt) => (pt.fecha || '') === f).map((pt) => `<li><label><input type="checkbox" data-pt="${esc(pt.id)}" ${pagado ? 'disabled' : ''}><span>${esc(corto(pt))}</span><span class="muted" data-precio-pt></span></label></li>`).join('')}</ul>`).join('')}
+      <p class="act-total" data-total-asis></p>`,
+    submitLabel: 'Guardar',
+    hideFooter: pagado,
+    onOpen(f) {
+      const pintar = () => {
+        const y = { ...x, sinPartes: [...sin].join(',') };
+        f.querySelectorAll('[data-pt]').forEach((c) => {
+          const pt = partes.find((q) => q.id === c.dataset.pt);
+          const aloja = pt.tipo === 'dia' && pt.fecha && alojaEnDia(partes, y, pt.fecha);
+          c.checked = !aloja && !sin.has(pt.id);
+          c.disabled = pagado || aloja;
+          c.closest('li').classList.toggle('no-aplica', !!aloja);
+          const p = precioParte(x, pt);
+          c.closest('label').querySelector('[data-precio-pt]').textContent = aloja ? 'aloja, no se cobra' : p ? money(p) : 'gratis';
+        });
+        const total = cuotaPersona(a, y) + cuotaCargas(a, y);
+        f.querySelector('[data-total-asis]').innerHTML = `Cuota${nCargas(x) ? ' con sus cargas' : ''}: <b>${money(total)}</b>${adulto ? ` <span class="muted">(la paga ${esc(nombreIns(adulto))})</span>` : ''}`;
+      };
+      f.querySelectorAll('[data-pt]').forEach((c) => c.addEventListener('change', () => { if (c.checked) sin.delete(c.dataset.pt); else sin.add(c.dataset.pt); pintar(); }));
+      pintar();
+    },
+    async onSubmit() {
+      await call('saveInscripcionGeneral', { actividadId: a.id, id: x.id, nombre: x.miembroId ? '' : x.nombre, nino: x.nino === 'si', cargoDe: x.cargoDe || '', sinPartes: [...sin] });
+      toast('Asistencia guardada');
       await ctx.refresh();
     }
   });
