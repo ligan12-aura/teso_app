@@ -1,6 +1,6 @@
 // Actividades de la tesorería general (aniversario, retiro, venta…): cuota, confirmados (miembros de la iglesia),
-// pagos y gastos. Las cuotas entran como ingreso "Actividades" de la tesorería general; los gastos de la actividad
-// son movimientos de la tesorería asociados a ella.
+// pagos y gastos. Cada actividad lleva sus propias cuentas, aparte del presupuesto y de la caja; al cerrarla pasa a la
+// caja un solo movimiento con el resultado (ver separarActividades en js/calc.js y cerrarActividad en backend/Core.js).
 import { icon, esc, money, fecha, modal, formData, toast, confirmar, emptyState, pesos, formatoPesos, cap, sinTildes, coincide } from '../ui.js';
 import { call } from '../api.js';
 import { abrirFormMovimiento } from './movform.js';
@@ -46,7 +46,7 @@ export const textoCuota = (a) => {
 
 export function resumenActividadGeneral(data, a) {
   const ins = (data.inscripciones || []).filter((x) => x.actividadId === a.id);
-  const movs = data.movGenerales.filter((x) => x.actividadId === a.id);
+  const movs = (data.movActividades || []).filter((x) => x.actividadId === a.id);
   const suma = (l) => l.reduce((s, x) => s + x.monto, 0);
   const cuotas = suma(movs.filter((x) => x.origen === 'cuota'));
   const otrosIngresos = suma(movs.filter((x) => x.tipo === 'ingreso' && x.origen !== 'cuota'));
@@ -107,8 +107,38 @@ function renderLista(root, ctx) {
       </div>
       <div class="act-res ${r.resultado < 0 ? 'neg' : ''}"><span>Resultado</span><b>${money(r.resultado)}</b></div>
     </a>`).join('')}</section>`
-    : `<article class="card">${emptyState('Aún no hay actividades de la iglesia. Crea una con <b>Nueva actividad</b> (aniversario, retiro, venta…): defines la cuota, eliges a los miembros confirmados y registras quién pagó. Sus gastos e ingresos quedan en la tesorería general.', 'calendar')}</article>`}`;
+    : `<article class="card">${emptyState('Aún no hay actividades de la iglesia. Crea una con <b>Nueva actividad</b> (aniversario, retiro, venta…): defines la cuota, eliges a los miembros confirmados y registras quién pagó. Sus gastos e ingresos van aparte del presupuesto, y al cerrarla el resultado pasa a la caja.', 'calendar')}</article>`}`;
   root.querySelector('[data-nueva]').addEventListener('click', () => editarActividad(ctx));
+}
+
+// ---------------- Cerrar / reabrir ----------------
+// Al cerrar, el resultado (a favor o en contra) pasa a la caja como un solo movimiento; al reabrir, se quita
+function cerrarActividad(ctx, a, r) {
+  const ultima = r.movs.reduce((m, x) => (x.fecha > m ? x.fecha : m), '');
+  return modal({
+    title: `Cerrar · ${esc(a.nombre)}`,
+    body: `
+      <div class="act-tot">
+        <div><span>Entradas</span><b class="ingreso">${money(r.ingresos)}</b></div>
+        <div><span>Salidas</span><b class="gasto">${money(r.gastos)}</b></div>
+        <div class="${r.resultado < 0 ? 'neg' : ''}"><span>Resultado</span><b>${money(r.resultado)}</b></div>
+      </div>
+      ${r.porCobrar ? `<div class="note warn">${icon('alert', 16)}<span>Faltan <b>${money(r.porCobrar)}</b> por cobrar en cuotas. Si los van a pagar, regístralos antes de cerrar.</span></div>` : ''}
+      <p class="muted">${r.resultado ? `${r.resultado < 0 ? 'Saldrán de' : 'Entrarán a'} la caja de tesorería <b>${money(Math.abs(r.resultado))}</b> en un solo movimiento. No cuenta en el presupuesto.` : 'Las entradas y salidas son iguales: no pasa nada a la caja.'}</p>
+      <label class="field"><span>Fecha en que pasa a la caja</span><input type="date" name="fecha" value="${ctx.data.hoy}" ${ultima ? `min="${ultima}"` : ''} max="${ctx.data.hoy}" required></label>`,
+    submitLabel: 'Cerrar actividad',
+    async onSubmit(f) {
+      if (!f.fecha.value) throw new Error('Elige la fecha');
+      await call('cerrarActividad', { id: a.id, fecha: f.fecha.value });
+      toast(r.resultado ? 'Actividad cerrada: el resultado pasó a la caja' : 'Actividad cerrada');
+      await ctx.refresh();
+    }
+  });
+}
+async function reabrirActividad(ctx, a, resCaja) {
+  const txt = resCaja ? `Se quitará de la caja su resultado de <b>${money(resCaja.monto)}</b> del ${fecha(resCaja.fecha)}, y volverá a pasar cuando la cierres.` : 'Sus pagos y gastos dejarán de contar en la caja hasta que la cierres de nuevo.';
+  if (!(await confirmar(`¿Reabrir <b>${esc(a.nombre)}</b>? ${txt}`, { boton: 'Reabrir' }))) return;
+  try { await call('reabrirActividad', { id: a.id }); toast('Actividad reabierta'); await ctx.refresh(); } catch (e) { toast(e.message, 'err'); }
 }
 
 // ---------------- Crear / editar actividad ----------------
@@ -192,7 +222,7 @@ function editarActividad(ctx, a = null) {
         <p class="act-total" data-total></p>
       </div>
       <label class="field"><span>Descripción (opcional)</span><input name="descripcion" maxlength="300" value="${esc(a?.descripcion || '')}"></label>
-      ${a ? `<label class="field"><span>Estado</span><select name="estado"><option value="abierta" ${a.estado !== 'cerrada' ? 'selected' : ''}>Abierta</option><option value="cerrada" ${a.estado === 'cerrada' ? 'selected' : ''}>Cerrada (terminada)</option></select></label>` : ''}`,
+      `,
     submitLabel: a ? 'Guardar' : 'Crear actividad',
     onOpen(f) {
       formatoPesos(f.cuota); formatoPesos(f.cuotaNinos);
@@ -258,7 +288,7 @@ function editarActividad(ctx, a = null) {
     async onSubmit(f) {
       const d = formData(f);
       const varios2 = f.querySelector('[name=modo]:checked').value === 'varios';
-      const out = { nombre: d.nombre, descripcion: d.descripcion, estado: d.estado, general: true };
+      const out = { nombre: d.nombre, descripcion: d.descripcion, general: true };
       if (a) out.id = a.id;
       if (varios2) {
         if (!d.desde || !d.hasta) throw new Error('Elige el rango de fechas');
@@ -301,9 +331,13 @@ function renderActividad(root, ctx, aid) {
   const cuotasMovs = r.movs.filter((x) => x.origen === 'cuota');
   const otros = r.movs.filter((x) => x.origen !== 'cuota').sort((x, y) => (y.fecha + y.creadoEn).localeCompare(x.fecha + x.creadoEn));
 
+  // cerrada: sus pagos y gastos no se cambian sin reabrirla
+  const resCaja = data.movGenerales.find((x) => x.origen === 'actividad' && x.refId === a.id);
+  const cerrada = a.estado === 'cerrada';
   const partesAct = partesDe(a);
   root.innerHTML = `
   ${cabecera('actividades', esc(a.nombre), `
+    <button class="btn ${cerrada ? 'btn-ghost' : 'btn-primary'}" data-cierre>${icon(cerrada ? 'transfer' : 'check', 16)} ${cerrada ? 'Reabrir' : 'Cerrar actividad'}</button>
     <button class="btn btn-ghost" data-editar>${icon('edit', 16)} Editar</button>
     <button class="btn btn-ghost danger-txt" data-eliminar>${icon('trash', 16)} Eliminar</button>`, true)}
   <p class="act-meta"><span class="am-item">${icon('clock', 15)} ${cap(fecha(a.fecha))}${a.fechaFin && a.fechaFin !== a.fecha ? ` al ${fecha(a.fechaFin)}` : ''}</span><span class="am-item am-txt">Cuota <b>${esc(textoCuota(a))}</b></span><span class="am-item">${a.estado === 'cerrada' ? '<span class="badge st-open">Cerrada</span>' : '<span class="badge st-ok">Abierta</span>'}</span>${a.descripcion ? `<span class="am-desc muted">${esc(a.descripcion)}</span>` : ''}</p>
@@ -311,12 +345,12 @@ function renderActividad(root, ctx, aid) {
     <article class="kpi"><span class="kpi-label">${icon('users', 15)} Personas que van</span><strong class="kpi-value">${personasTot.total}</strong><span class="kpi-sub">${r.ins.length ? `${personasTot.adultos} adulto${personasTot.adultos === 1 ? '' : 's'}${personasTot.ninos ? ` · ${personasTot.ninos} niño${personasTot.ninos === 1 ? '' : 's'}` : ''} · ${titulares} inscrito${titulares === 1 ? '' : 's'}${personasTot.total > titulares ? ` y ${personasTot.total - titulares} a su cargo` : ''}` : 'aún no hay inscritos'}</span></article>
     <article class="kpi"><span class="kpi-label">${icon('checkCircle', 15)} Cuotas pagadas</span><strong class="kpi-value">${r.pagados} <small class="kpi-pct">de ${r.conCuota} persona${r.conCuota === 1 ? '' : 's'}</small></strong><span class="kpi-sub">recaudado ${money(r.cuotas)}${r.porCobrar ? ` · falta <b>${money(r.porCobrar)}</b>` : ''}</span></article>
     <article class="kpi"><span class="kpi-label"><i class="dot" style="background:var(--rose)"></i> Gastos</span><strong class="kpi-value">${money(r.gastos)}</strong><span class="kpi-sub">${r.otrosIngresos ? `otros ingresos ${money(r.otrosIngresos)}` : 'asociados a la actividad'}</span></article>
-    <article class="kpi kpi-dark"><span class="kpi-label">Resultado de la actividad</span><strong class="kpi-value">${money(r.resultado)}</strong><span class="kpi-sub">${r.resultado < 0 ? 'la diferencia sale de la caja de la iglesia' : 'entradas menos salidas'}</span></article>
+    <article class="kpi kpi-dark"><span class="kpi-label">Resultado de la actividad</span><strong class="kpi-value">${money(r.resultado)}</strong><span class="kpi-sub">${resCaja ? `${r.resultado < 0 ? 'salió de' : 'entró a'} la caja el ${fecha(resCaja.fecha)}` : cerrada ? 'entradas menos salidas' : 'pasa a la caja al cerrar la actividad'}</span></article>
   </section>
 
   <section class="grid-2-1 act-dos">
     <article class="card">
-      <header class="card-head wrap"><div><h3>Confirmados</h3><p class="muted">Registra el pago cuando cada uno entregue su cuota: entra como ingreso “Actividades” de la tesorería general con esa fecha</p></div>
+      <header class="card-head wrap"><div><h3>Confirmados</h3><p class="muted">Registra el pago cuando cada uno entregue su cuota: entra a las cuentas de la actividad con esa fecha</p></div>
         <div class="head-actions"><button class="btn btn-primary btn-sm" data-confirmar>${icon('users', 16)} Elegir miembros</button><button class="btn btn-ghost btn-sm" data-nomiembro>${icon('plus', 15)} No miembro</button></div></header>
       ${ins.length ? `<div class="pick-tools"><div class="search">${icon('search', 16)}<input type="search" placeholder="Buscar confirmado…" value="${esc(buscaConf.id === a.id ? buscaConf.q : '')}" data-buscar-conf aria-label="Buscar confirmado"></div></div>
       <p class="muted small" data-sin-conf hidden>Nadie coincide con la búsqueda.</p>
@@ -342,7 +376,7 @@ function renderActividad(root, ctx, aid) {
     </article>
 
     <article class="card">
-      <header class="card-head wrap"><div><h3>Entradas y salidas</h3><p class="muted">Todo queda también en el libro de la tesorería general</p></div>
+      <header class="card-head wrap"><div><h3>Entradas y salidas</h3><p class="muted">Son las cuentas de la actividad: no cuentan en el presupuesto de la iglesia</p></div>
         <div class="head-actions"><button class="btn btn-primary btn-sm" data-mov="gasto">${icon('camera', 15)} Gasto</button><button class="btn btn-soft-green btn-sm" data-mov="ingreso">${icon('plus', 15)} Otro ingreso</button></div></header>
       <ul class="mov-list">
         ${cuotasMovs.length ? `<li><span class="ml-ico ingreso">${icon('users', 16)}</span><div class="ml-main"><strong>Cuotas pagadas</strong><span>${cuotasMovs.length} pago${cuotasMovs.length > 1 ? 's' : ''}</span></div><div class="ml-right"><b class="ingreso">+${money(r.cuotas)}</b></div></li>` : ''}
@@ -368,6 +402,8 @@ function renderActividad(root, ctx, aid) {
   const accion = async (act, payload, ok) => {
     try { await call(act, payload); toast(ok); await ctx.refresh(); } catch (e) { toast(e.message, 'err'); }
   };
+  if (cerrada) root.querySelectorAll('[data-mov], [data-pagar], [data-anular], [data-edit], [data-del], [data-invitar]').forEach((b) => b.remove());
+  root.querySelector('[data-cierre]').addEventListener('click', () => (cerrada ? reabrirActividad(ctx, a, resCaja) : cerrarActividad(ctx, a, r)));
   root.querySelector('[data-editar]').addEventListener('click', () => editarActividad(ctx, a));
   root.querySelector('[data-eliminar]').addEventListener('click', async () => {
     if (r.movs.length) return toast('La actividad tiene pagos o gastos registrados. Anúlalos o elimínalos antes de borrarla.', 'err');
@@ -453,7 +489,7 @@ function renderActividad(root, ctx, aid) {
   }));
   root.querySelectorAll('[data-anular]').forEach((b) => b.addEventListener('click', async () => {
     const x = r.ins.find((y) => y.id === b.dataset.anular);
-    if (!(await confirmar(`Se anulará el pago de <b>${esc(nombreIns(x))}</b> por <b>${money(x.pagoMonto)}</b> y se quitará su ingreso del ${fecha(x.fechaPago)} de la tesorería general.`, { boton: 'Anular pago', danger: true }))) return;
+    if (!(await confirmar(`Se anulará el pago de <b>${esc(nombreIns(x))}</b> por <b>${money(x.pagoMonto)}</b> y se quitará su ingreso del ${fecha(x.fechaPago)} de la actividad.`, { boton: 'Anular pago', danger: true }))) return;
     await accion('anularPagoCuota', { inscripcionId: x.id }, 'Pago anulado');
   }));
   const formMov = (tipo, mov) => abrirFormMovimiento({
@@ -465,7 +501,7 @@ function renderActividad(root, ctx, aid) {
   root.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => formMov(null, r.movs.find((x) => x.id === b.dataset.edit))));
   root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
     const x = r.movs.find((y) => y.id === b.dataset.del);
-    if (!(await confirmar(`Se eliminará <b>${esc(x.descripcion || x.categoria)}</b> por <b>${money(x.monto)}</b> de la tesorería general.`, { boton: 'Eliminar', danger: true }))) return;
+    if (!(await confirmar(`Se eliminará <b>${esc(x.descripcion || x.categoria)}</b> por <b>${money(x.monto)}</b> de la actividad.`, { boton: 'Eliminar', danger: true }))) return;
     await accion('deleteMovGeneral', { id: x.id }, 'Movimiento eliminado');
   }));
 }
@@ -526,7 +562,7 @@ function registrarPago(ctx, a, ins, nombre, total, nCargas) {
         <label class="field"><span>Fecha en que pagó</span><input type="date" name="fecha" value="${ctx.data.hoy}" max="${ctx.data.hoy}" required></label>
       </div>
       <label class="field"><span>Medio</span><select name="medio">${ctx.data.medios.map((x) => `<option>${x}</option>`).join('')}</select></label>
-      <p class="muted small">Se registra como ingreso “Actividades” de la tesorería general en esa fecha.</p>`,
+      <p class="muted small">Entra a las cuentas de la actividad en esa fecha. Pasa a la caja cuando se cierra la actividad.</p>`,
     submitLabel: 'Registrar pago',
     onOpen(f) { formatoPesos(f.monto); },
     async onSubmit(f) {
@@ -534,7 +570,7 @@ function registrarPago(ctx, a, ins, nombre, total, nCargas) {
       const monto = pesos(d.monto);
       if (!monto) throw new Error('Ingresa el monto');
       await call('registrarPagoCuota', { inscripcionId: ins.id, monto, fecha: d.fecha, medio: d.medio });
-      toast('Pago registrado en la tesorería');
+      toast('Pago registrado');
       await ctx.refresh();
     }
   });

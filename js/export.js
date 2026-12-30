@@ -104,13 +104,17 @@ export async function exportarExcel(data) {
   }), [14, 11, 22, 10, 90, 30]);
   if (data.actividades?.length) {
     add('Actividades', data.actividades.map((a) => {
-      // actividad de la tesorería general: sus cuotas y gastos están en el libro general
-      const movs = (a.ministerioId ? data.movMinisterios : data.movGenerales || []).filter((x) => x.actividadId === a.id);
+      // actividad de la tesorería general: lleva sus propias cuentas (movActividades)
+      const movs = (a.ministerioId ? data.movMinisterios : data.movActividades || []).filter((x) => x.actividadId === a.id);
       const ing = movs.filter((x) => x.tipo === 'ingreso').reduce((s, x) => s + x.monto, 0);
       const gas = movs.filter((x) => x.tipo === 'gasto').reduce((s, x) => s + x.monto, 0);
       const ins = (data.inscripciones || []).filter((x) => x.actividadId === a.id);
       return { Ministerio: a.ministerioId ? min[a.ministerioId] || '' : 'Tesorería general', Actividad: a.nombre, Fecha: a.fecha, Cuota: a.cuota, Confirmados: ins.length, Pagaron: ins.filter((x) => x.movId).length, Entradas: ing, Salidas: gas, Resultado: ing - gas, Estado: a.estado };
     }), [14, 28, 11, 10, 12, 10, 12, 12, 12, 10]);
+    if (data.movActividades?.length) add('Cuentas de actividades', [...data.movActividades].sort(byFecha).map((m) => ({
+      Actividad: data.actividades.find((a) => a.id === m.actividadId)?.nombre || '', Fecha: m.fecha, Tipo: m.tipo, Categoría: m.categoria, Descripción: m.descripcion, Medio: m.medio,
+      Ingreso: m.tipo === 'ingreso' ? m.monto : '', Gasto: m.tipo === 'gasto' ? m.monto : '', Comprobante: m.archivoId ? 'Sí' : '', 'Registrado por': usr[m.creadoPor] || ''
+    })), [28, 11, 8, 22, 40, 13, 12, 12, 12, 18]);
     add('Inscripciones', (data.inscripciones || []).map((x) => {
       const a = data.actividades.find((y) => y.id === x.actividadId);
       const nombreMb = (data.miembros || []).find((m) => m.id === x.miembroId)?.nombre;

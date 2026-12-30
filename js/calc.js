@@ -35,6 +35,29 @@ export function porGrupo(movs, tipo) {
 }
 export const grupoDe = (tipo, cat) => TesoCore.grupoDe(tipo, cat);
 
+// ---------------- Cuentas de las actividades ----------------
+// Cada actividad de la tesorería general lleva sus propias cuentas: sus movimientos quedan en data.movActividades y salen
+// de data.movGenerales (caja, libro, presupuesto e informes). Al cerrarla, el servidor deja en la caja un solo movimiento
+// con el resultado (origen "actividad"). Las que se cerraron antes de existir esto (sin ese movimiento) siguen en la caja.
+export function separarActividades(data) {
+  if (!data.movGenerales || !data.actividades) return data;
+  const acts = data.actividades.filter((a) => !a.ministerioId);
+  const ids = new Set(acts.map((a) => a.id));
+  const esDeActividad = (m) => m.actividadId && m.origen !== 'actividad' && ids.has(m.actividadId);
+  const movActividades = data.movGenerales.filter(esDeActividad);
+  const conResultado = new Set(data.movGenerales.filter((m) => m.origen === 'actividad').map((m) => m.refId));
+  const aparte = new Set(acts.filter((a) => a.estado !== 'cerrada' || conResultado.has(a.id) || !split(movActividades.filter((m) => m.actividadId === a.id)).neto).map((a) => a.id));
+  return { ...data, movActividades, movGenerales: data.movGenerales.filter((m) => !esDeActividad(m) || !aparte.has(m.actividadId)) };
+}
+// lo que llevan las actividades abiertas (entradas menos salidas), que todavía no pasa a la caja
+export function actividadesAbiertas(data) {
+  const abiertas = (data.actividades || []).filter((a) => !a.ministerioId && a.estado !== 'cerrada' && (data.movActividades || []).some((m) => m.actividadId === a.id));
+  const ids = new Set(abiertas.map((a) => a.id));
+  return { abiertas, neto: split((data.movActividades || []).filter((m) => ids.has(m.actividadId))).neto };
+}
+// gastos que cuentan en el presupuesto: los de las actividades no
+export const cuentaEnPresupuesto = (m) => m.tipo === 'gasto' && !m.actividadId;
+
 // ---------------- Tesorería general ----------------
 function movsVigentes(data) {
   const desde = data.config.fechaSaldoInicial || '';
@@ -75,7 +98,7 @@ export const presupuestoGeneralMensual = (data, mes = data.hoy.slice(0, 7)) =>
   TesoCore.presupuestoVigente(data.config.presupuestosGenerales, data.config.presupuestoGeneral, mes);
 export function presupuestoGeneral(data, mes, excluirId = '') {
   const limite = presupuestoGeneralMensual(data, mes);
-  const gastado = data.movGenerales.reduce((a, x) => (x.mes === mes && x.tipo === 'gasto' && x.id !== excluirId ? a + x.monto : a), 0);
+  const gastado = data.movGenerales.reduce((a, x) => (x.mes === mes && cuentaEnPresupuesto(x) && x.id !== excluirId ? a + x.monto : a), 0);
   return { limite, gastado, disponible: limite - gastado };
 }
 export const totalItems = (data) => data.ministerios.filter((m) => m.activo).reduce((a, m) => a + m.itemMensual, 0);
@@ -125,7 +148,7 @@ export function liderDe(data, mid) {
 export function presupuestoPorTipo(data, meses) {
   const pc = data.config.presupuestoCategorias || {};
   const ms = new Set(meses);
-  const gastos = data.movGenerales.filter((m) => m.tipo === 'gasto' && ms.has(m.mes));
+  const gastos = data.movGenerales.filter((m) => cuentaEnPresupuesto(m) && ms.has(m.mes));
   return (data.grupos?.gasto || []).map(([g, cats]) => {
     const filas = cats.map((c) => ({
       categoria: c,

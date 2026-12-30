@@ -48,7 +48,7 @@ export function abrirFormMovimiento(opts) {
       <select name="categoria">${catOptions(tipo0, mov?.categoria)}</select></label>
     <div class="pres-hint" data-pres hidden></div>
     <label class="field" data-otra hidden><span>Nombre de la categoría</span><input name="categoriaOtra" maxlength="40"></label>
-    ${esGeneral && !opts.extra?.actividadId && actsGen.length ? `<label class="field"><span>Actividad <small class="muted">(opcional)</small></span><select name="actividadId"><option value="">— Ninguna —</option>${actsGen.map((a) => `<option value="${a.id}" ${a.id === mov?.actividadId ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select><small class="hint">Si es un gasto o ingreso de una actividad de la iglesia, queda en su resultado.</small></label>` : ''}
+    ${esGeneral && !opts.extra?.actividadId && actsGen.length ? `<label class="field"><span>Actividad <small class="muted">(opcional)</small></span><select name="actividadId"><option value="">— Ninguna —</option>${actsGen.map((a) => `<option value="${a.id}" ${a.id === mov?.actividadId ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select><small class="hint">Si es un gasto o ingreso de una actividad de la iglesia, queda en las cuentas de la actividad: no cuenta en el presupuesto ni en la caja hasta que la cierres.</small></label>` : ''}
     ${esGeneral ? `<label class="field"><span>Medio</span><select name="medio">${data.medios.map((m) => `<option ${m === (mov?.medio || 'Efectivo') ? 'selected' : ''}>${m}</option>`).join('')}</select></label>` : ''}
     <label class="field"><span>Descripción</span><input name="descripcion" maxlength="300" placeholder="${esGeneral ? 'Ej: Culto dominical, cuenta de luz…' : 'Ej: Colación ensayo, materiales…'}" value="${esc(mov?.descripcion || '')}"></label>
     <div class="field">
@@ -99,6 +99,11 @@ export function abrirFormMovimiento(opts) {
         if (tipo !== 'gasto' || !fechaV) { hint.hidden = true; return; }
         const mesF = fechaV.slice(0, 7);
         let lim, gastado, etiqueta;
+        if (esGeneral && (opts.extra?.actividadId || form.actividadId?.value)) {
+          hint.hidden = false; hint.className = 'pres-hint';
+          hint.innerHTML = `${icon('calendar', 14)} <span>Va en las cuentas de la actividad: <b>no cuenta en el presupuesto</b> del mes.</span>`;
+          return;
+        }
         if (esGeneral) {
           const p = presupuestoGeneral(data, mesF, mov?.id);
           if (!p.limite) { hint.hidden = true; return; }

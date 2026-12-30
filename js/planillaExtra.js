@@ -184,6 +184,22 @@ export function hojaActividades(wb, data, anio) {
       row.values = ['Van (con cargas)', '', '', ...partes.map((pt) => ins.filter((x) => seCobra(partes, x, pt)).reduce((s, x) => s + 1 + nCargas(x), 0)), '', '', ''];
       for (let i = 1; i <= 6 + partes.length; i++) { const c = row.getCell(i); c.font = { name: FUENTE, size: 10, bold: true, color: { argb: C.navy } }; c.fill = fill(C.goldSoft); c.alignment = { horizontal: i > 3 ? 'center' : 'left' }; }
     }
+    // cuentas de la actividad: cuotas, otros ingresos y gastos, y el resultado que pasa a la caja al cerrarla
+    const movs = (data.movActividades || []).filter((x) => x.actividadId === a.id).sort((x, y) => x.fecha.localeCompare(y.fecha));
+    if (movs.length) {
+      r++;
+      const suma = (l) => l.reduce((s, x) => s + (x.tipo === 'ingreso' ? 1 : -1) * x.monto, 0);
+      const cuotas = movs.filter((x) => x.origen === 'cuota');
+      encabezado(ws, r++, ['Entradas y salidas', '', 'Categoría', 'Fecha', 'Monto'], { height: 22 });
+      const filas = [...(cuotas.length ? [[`Cuotas pagadas (${cuotas.length})`, '', 'Actividades', '', suma(cuotas)]] : []),
+        ...movs.filter((x) => x.origen !== 'cuota').map((x) => [x.descripcion || x.categoria, '', x.categoria, x.fecha.split('-').reverse().join('-'), suma([x])]),
+        [a.estado === 'cerrada' ? 'Resultado (pasó a la caja)' : 'Resultado hasta ahora (aún no pasa a la caja)', '', '', '', suma(movs)]];
+      filas.forEach((v, k) => {
+        const row = ws.getRow(r++), ultima = k === filas.length - 1;
+        row.values = v;
+        for (let i = 1; i <= 5; i++) { const c = row.getCell(i); c.font = { name: FUENTE, size: 10, bold: ultima, color: { argb: ultima ? C.navy : C.ink } }; c.border = abajo(); if (ultima) c.fill = fill(C.goldSoft); if (i === 5) c.numFmt = PESOS; }
+      });
+    }
     r++;
   });
 }

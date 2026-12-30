@@ -82,6 +82,7 @@ var TesoCore = (function () {
   function aplanar(lista) { return lista.reduce(function (a, g) { return a.concat(g[1]); }, []); }
   function grupoDe(tipo, categoria) {
     var lista = GRUPOS[tipo] || [];
+    if (tipo === 'gasto' && categoria === CUOTA_GENERAL) return 'Otros gastos'; // actividad que cerró con saldo en contra
     for (var i = 0; i < lista.length; i++) if (lista[i][1].indexOf(categoria) >= 0) return lista[i][0];
     // categoría antigua de gasto (antes de los tipos del presupuesto): se agrupa como su equivalente nueva
     if (tipo === 'gasto' && CAT_ANTIGUA[categoria]) {
@@ -1046,11 +1047,12 @@ var TesoCore = (function () {
     }
     // Tesorería general: un presupuesto fijo mensual para TODOS sus gastos
     // (incluye las transferencias de ítems a los ministerios). 0 = sin límite.
+    // Lo de las actividades no cuenta: llevan sus propias cuentas (ver cerrarActividad)
     function presupuestoGeneral(mes, excluirId) {
       var limite = presupuestoVigente(config().presupuestosGenerales, 0, mes);
       var gastado = 0;
       all('MovimientosGenerales').forEach(function (x) {
-        if (x.mes === mes && x.tipo === 'gasto' && x.id !== excluirId) gastado += x.monto;
+        if (x.mes === mes && x.tipo === 'gasto' && x.id !== excluirId && !x.actividadId) gastado += x.monto;
       });
       return { limite: limite, gastado: gastado, disponible: limite - gastado };
     }
@@ -1404,7 +1406,8 @@ var TesoCore = (function () {
       var now = env.now();
       var d = {
         ministerioId: m.id, nombre: nombre, fecha: p.fecha, cuota: cuota, descripcion: String(p.descripcion || '').trim().slice(0, 300),
-        estado: p.estado === 'cerrada' ? 'cerrada' : 'abierta', ninosDistinta: ninosDistinta, cuotaNinos: cuotaNinos, fechaFin: fechaFin, partes: partesTxt, actualizadoEn: now
+        // las de la tesorería general se cierran y reabren con cerrarActividad y reabrirActividad
+        estado: general ? (actual ? actual.estado : 'abierta') : p.estado === 'cerrada' ? 'cerrada' : 'abierta', ninosDistinta: ninosDistinta, cuotaNinos: cuotaNinos, fechaFin: fechaFin, partes: partesTxt, actualizadoEn: now
       };
       if (actual) {
         var previa = Object.assign({}, actual);
@@ -1475,6 +1478,44 @@ var TesoCore = (function () {
         if (txt !== String(x.sinPartes || '')) update('Inscripciones', x.id, { sinPartes: txt, actualizadoEn: now });
       });
       return fuera;
+    }
+    // Cuentas de una actividad de la tesorería general: sus cuotas, ingresos y gastos van aparte de la caja y del
+    // presupuesto. Al cerrarla entra a la caja un solo movimiento (origen "actividad") con el resultado, a favor o en
+    // contra; al reabrirla, ese movimiento se quita. La página separa los movimientos en separarActividades (js/calc.js)
+    function resultadoDeActividad(aid) {
+      return all('MovimientosGenerales').filter(function (x) { return x.origen === 'actividad' && x.refId === aid; })[0] || null;
+    }
+    function exigirCuentasAbiertas(aid) {
+      var a = aid ? find('Actividades', aid) : null;
+      if (a && a.estado === 'cerrada') throw TesoError('La actividad está cerrada: reábrela para cambiar sus pagos o gastos.');
+    }
+    function cerrarActividad(user, p) {
+      var a = actividadDe(user, p.id);
+      if (a.ministerioId) throw TesoError('Solo en las actividades de la tesorería general');
+      if (a.estado === 'cerrada') throw TesoError('La actividad ya está cerrada');
+      var fecha = p.fecha || env.today();
+      if (!isDate(fecha)) throw TesoError('Fecha inválida');
+      if (fecha > env.today()) throw TesoError('La fecha no puede ser futura');
+      var movs = all('MovimientosGenerales').filter(function (x) { return x.actividadId === a.id; });
+      if (movs.some(function (x) { return x.fecha > fecha; })) throw TesoError('Hay pagos o gastos posteriores a esa fecha: elige una fecha igual o posterior al último');
+      var neto = movs.reduce(function (s, x) { return s + (x.tipo === 'ingreso' ? 1 : -1) * (Number(x.monto) || 0); }, 0);
+      var now = env.now(), tipo = neto < 0 ? 'gasto' : 'ingreso';
+      if (neto) insert('MovimientosGenerales', {
+        id: uid(), fecha: fecha, mes: fecha.slice(0, 7), tipo: tipo, categoria: CUOTA_GENERAL, grupo: grupoDe(tipo, CUOTA_GENERAL),
+        descripcion: (neto < 0 ? 'Saldo en contra de ' : 'Saldo a favor de ') + a.nombre, monto: Math.abs(neto), medio: '', archivoId: '', ministerioId: '',
+        origen: 'actividad', refId: a.id, actividadId: a.id, creadoPor: user.id, creadoEn: now, actualizadoEn: now
+      });
+      update('Actividades', a.id, { estado: 'cerrada', actualizadoEn: now });
+      return { id: a.id, resultado: neto };
+    }
+    function reabrirActividad(user, p) {
+      var a = actividadDe(user, p.id);
+      if (a.ministerioId) throw TesoError('Solo en las actividades de la tesorería general');
+      if (a.estado !== 'cerrada') throw TesoError('La actividad ya está abierta');
+      var res = resultadoDeActividad(a.id);
+      if (res) remove('MovimientosGenerales', res.id);
+      update('Actividades', a.id, { estado: 'abierta', actualizadoEn: env.now() });
+      return { id: a.id };
     }
     function deleteActividad(user, p) {
       var a = actividadDe(user, p.id);
@@ -1551,6 +1592,7 @@ var TesoCore = (function () {
       var a = actividadDe(user, ins.actividadId);
       if (ins.movId) throw TesoError('Ya tiene su cuota pagada. Si hubo un error, anula el pago y regístralo de nuevo.');
       if (!a.ministerioId) {
+        exigirCuentasAbiertas(a.id);
         if (ins.cargoDe) throw TesoError('Esta persona está a cargo de un adulto: su cuota se paga junto con la de ese adulto.');
         var mbG = find('Miembros', ins.miembroId);
         var cargas = all('Inscripciones').filter(function (h) { return h.actividadId === a.id && h.cargoDe === ins.id; });
@@ -1678,6 +1720,7 @@ var TesoCore = (function () {
       var a = actividadDe(user, ins.actividadId, true);
       if (!ins.movId) throw TesoError('Esta inscripción no tiene un pago registrado');
       if (!a.ministerioId) {
+        exigirCuentasAbiertas(a.id);
         if (find('MovimientosGenerales', ins.movId)) remove('MovimientosGenerales', ins.movId);
         return update('Inscripciones', ins.id, { pagoMonto: 0, fechaPago: '', movId: '', actualizadoEn: env.now() });
       }
@@ -1839,13 +1882,14 @@ var TesoCore = (function () {
       if (!aid) return '';
       var a = find('Actividades', aid);
       if (!a || a.ministerioId) throw TesoError('Actividad no encontrada');
+      exigirCuentasAbiertas(aid);
       return aid;
     }
     function addMovGeneral(user, p) {
       var d = datosGeneral(p);
       d.actividadId = actividadGeneralValida(p.actividadId);
       if (d.tipo === 'ingreso' && CAT_DIEZMOS.indexOf(d.categoria) >= 0) throw TesoError('Los diezmos se registran en el apartado Diezmos (así quedan por hermano y entran a la caja).');
-      if (d.tipo === 'gasto') exigirPresupuestoGeneral(d.mes, d.monto);
+      if (d.tipo === 'gasto' && !d.actividadId) exigirPresupuestoGeneral(d.mes, d.monto);
       var now = env.now();
       d.archivoId = guardarArchivo(p.archivo, ['Comprobantes tesorería', d.mes]);
       return insert('MovimientosGenerales', Object.assign(d, { id: uid(), origen: 'manual', creadoPor: user.id, creadoEn: now, actualizadoEn: now }));
@@ -1890,6 +1934,8 @@ var TesoCore = (function () {
     function movGeneralManual(id, paraBorrar) {
       var mov = find('MovimientosGenerales', id);
       if (!mov) throw TesoError('Movimiento no encontrado');
+      if (mov.origen === 'actividad') throw TesoError('Este movimiento es el resultado de una actividad cerrada: para cambiarlo, reabre la actividad (Tesorería → Actividades).');
+      exigirCuentasAbiertas(mov.actividadId);
       if (mov.origen === 'aporte') throw TesoError(paraBorrar ? 'Esta es una transferencia a un ministerio: para quitarla usa Anular (el basurero del movimiento en Tesorería), que borra también el ingreso del ministerio.' : 'Esta transferencia a un ministerio no se edita: anúlala (botón Anular) y regístrala de nuevo.');
       if (mov.origen === 'transferencia') throw TesoError('Este movimiento es la transferencia de un ítem; anúlalo desde el detalle del ministerio (botón Anular en el panel de rendición).');
       if (mov.origen === 'diezmo') throw TesoError('Este ingreso corresponde a un diezmo registrado por hermano; corrígelo o elimínalo en el apartado Diezmos.');
@@ -1921,7 +1967,8 @@ var TesoCore = (function () {
           vinculados.forEach(function (x) { update('Diezmos', x.id, { fecha: d.fecha, actualizadoEn: env.now() }); });
         }
       }
-      if (mov.origen !== 'importado' && aumentaGasto(mov, d, d.mes)) exigirPresupuestoGeneral(d.mes, d.monto, mov.id);
+      // un gasto que deja de ser de una actividad pasa a contar en el presupuesto
+      if (!d.actividadId && mov.origen !== 'importado' && (aumentaGasto(mov, d, d.mes) || (mov.actividadId && d.tipo === 'gasto'))) exigirPresupuestoGeneral(d.mes, d.monto, mov.id);
       var archivoId = mov.archivoId;
       if (p.archivo && p.archivo.base64) {
         var nuevo = guardarArchivo(p.archivo, ['Comprobantes tesorería', d.mes]);
@@ -3063,6 +3110,8 @@ var TesoCore = (function () {
       deleteAsistenciaHogar: { fn: deleteAsistenciaHogar, role: ASIST_HOGAR, write: true },
       saveActividad: { fn: saveActividad, role: CON_MINISTERIO, write: true },
       deleteActividad: { fn: deleteActividad, role: CON_MINISTERIO, write: true },
+      cerrarActividad: { fn: cerrarActividad, role: T, write: true },
+      reabrirActividad: { fn: reabrirActividad, role: T, write: true },
       setConfirmados: { fn: setConfirmados, role: CON_MINISTERIO, write: true },
       registrarPagoCuota: { fn: registrarPagoCuota, role: CON_MINISTERIO, write: true },
       anularPagoCuota: { fn: anularPagoCuota, role: CON_MINISTERIO, write: true },

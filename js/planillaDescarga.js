@@ -53,7 +53,7 @@ const SECCIONES = [
   ['tesoreria', 'Tesorería general', 'Resumen, flujo de caja, movimientos y presupuesto por tipo'],
   ['diezmos', 'Diezmos', 'Control por hermano y mes, y el detalle de cada diezmo'],
   ['protemplo', 'Ofrenda pro templo', 'Comprometidos, aportes por mes y atrasos'],
-  ['actividades', 'Actividades de la iglesia', 'Inscritos, cargas, partes a las que asiste cada uno y pagos'],
+  ['actividades', 'Actividades de la iglesia', 'Inscritos, asistencia, pagos y las entradas y salidas de cada una'],
   ['miembros', 'Miembros', 'Ficha de todos los miembros (datos personales)']
 ];
 const CLAVE_SEL = 'teso_planilla_secciones';

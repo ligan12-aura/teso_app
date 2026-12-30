@@ -275,7 +275,7 @@ export async function analizar(fileOrBuffer, data) {
   const XLSX = await loadXLSX();
   const buf = fileOrBuffer instanceof ArrayBuffer ? fileOrBuffer : await fileOrBuffer.arrayBuffer();
   const wb = XLSX.read(buf, { type: 'array' });
-  const existentes = new Set(data.movGenerales.map((m) => m.refId).filter(Boolean));
+  const existentes = new Set([...data.movGenerales, ...(data.movActividades || [])].map((m) => m.refId).filter(Boolean));
   const r = leerLibro(XLSX, wb, existentes);
   if (!r.meses.length) throw new Error('No encontré hojas con movimientos (nombres como “Enero 2026” y una fila “TOTAL ENTRADAS”).');
   return r;
@@ -408,7 +408,7 @@ function pintarPlanilla(prev, ctx) {
   }
   const m = general ? null : minis.find((x) => x.id === destino);
   const existentes = new Set();
-  (general ? data.movGenerales : data.movMinisterios.filter((x) => x.ministerioId === destino)).forEach((x) => { existentes.add(x.id); if (x.refId) existentes.add(x.refId); });
+  (general ? [...data.movGenerales, ...(data.movActividades || [])] : data.movMinisterios.filter((x) => x.ministerioId === destino)).forEach((x) => { existentes.add(x.id); if (x.refId) existentes.add(x.refId); });
   const filas = p.movimientos.map((x) => {
     const refId = x.id ? `planilla:${x.id}` : `planilla:${p.anio}:${hash([x.fecha, x.tipo, x.monto, x.descripcion, x.fila].join('|'))}`;
     const error = x.error || (!x.fecha ? 'sin fecha' : !x.categoria ? 'sin categoría' : '');

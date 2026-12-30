@@ -151,7 +151,7 @@ export function construirPlanilla(ExcelJS, d) {
   // tesorería general: el presupuesto puede cambiar durante el año (cada mes lleva el suyo)
   const presMes = general && Array.isArray(d.presupuestosMes) && d.presupuestosMes.length === 12 ? d.presupuestosMes.map((v) => Number(v) || 0) : null;
   tarjeta(res, 'E8:F8', 'E9:F9', 'Presupuesto anual', { formula: presMes ? 'SUM(G13:G24)' : 'A9*12' });
-  tarjeta(res, 'G8:I8', 'G9:I9', 'Egresos / presupuesto anual', { formula: 'IF(E9>0,E6/E9,"")' }, { numFmt: PCT });
+  tarjeta(res, 'G8:I8', 'G9:I9', 'Egresos / presupuesto anual', { formula: general ? 'H25' : 'IF(E9>0,E6/E9,"")' }, { numFmt: PCT });
   res.getRow(8).height = 20; res.getRow(9).height = 32; res.getRow(10).height = 12;
 
   banda(res, 'A11:I11', 'Flujo mensual', { size: 12, height: 24, bg: C.navy2 });
@@ -167,8 +167,10 @@ export function construirPlanilla(ExcelJS, d) {
     fila.getCell(5).value = { formula: `C${r}-D${r}` };
     fila.getCell(6).value = { formula: `B${r}+E${r}` };
     fila.getCell(7).value = presMes ? presMes[m - 1] : { formula: 'A$9' };
-    fila.getCell(8).value = { formula: `IF(G${r}>0,D${r}/G${r},"")` };
-    if (general) fila.getCell(9).value = { formula: `IF(G${r}>0,G${r}-D${r},"")` };
+    // el saldo en contra de una actividad cerrada (egreso "Actividades") no cuenta en el presupuesto
+    const gastoPres = general ? `(D${r}-SUMIFS(${R('egreso')},${entre(m)},${R('categoria')},"Actividades"))` : `D${r}`;
+    fila.getCell(8).value = { formula: `IF(G${r}>0,${gastoPres}/G${r},"")` };
+    if (general) fila.getCell(9).value = { formula: `IF(G${r}>0,G${r}-${gastoPres},"")` };
     else {
       const mm = `${anio}-${String(m).padStart(2, '0')}`;
       const e = (d.rendiciones || {})[mm];
@@ -186,8 +188,9 @@ export function construirPlanilla(ExcelJS, d) {
     fila.getCell(3).font = { name: FUENTE, size: 10.5, color: { argb: C.green } };
     fila.getCell(4).font = { name: FUENTE, size: 10.5, color: { argb: C.rose } };
   }
+  const presTot = general ? `(D25-SUMIFS(${R('egreso')},${R('categoria')},"Actividades"))` : 'D25';
   const tot = res.getRow(25);
-  tot.values = ['Total año', { formula: 'B13' }, { formula: 'SUM(C13:C24)' }, { formula: 'SUM(D13:D24)' }, { formula: 'SUM(E13:E24)' }, { formula: 'F24' }, { formula: 'SUM(G13:G24)' }, { formula: 'IF(G25>0,D25/G25,"")' }, general ? { formula: 'IF(G25>0,G25-D25,"")' } : ''];
+  tot.values = ['Total año', { formula: 'B13' }, { formula: 'SUM(C13:C24)' }, { formula: 'SUM(D13:D24)' }, { formula: 'SUM(E13:E24)' }, { formula: 'F24' }, { formula: 'SUM(G13:G24)' }, { formula: `IF(G25>0,${presTot}/G25,"")` }, general ? { formula: `IF(G25>0,G25-${presTot},"")` } : ''];
   tot.height = 24;
   for (let c = 1; c <= 9; c++) {
     const cell = tot.getCell(c);

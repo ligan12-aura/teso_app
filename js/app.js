@@ -3,6 +3,7 @@ import { call, auth, isDemo, conGoogle, conMicrosoft, conExterno, setAuthErrorHa
 import { iniciarMicrosoft, completarMicrosoft } from './microsoft.js';
 import { resetDemo } from './demo.js';
 import { icon, esc, toast, destroyCharts, setupChartDefaults, modal, formData, esAdmin, ROL_LABEL, ministerioActivoId, verPestana } from './ui.js';
+import { separarActividades } from './calc.js';
 import { botonTema, alternarTema, aplicarTema, temaActual, seguirSistema } from './theme.js';
 import './guia.js'; // botón «Guía»: recorrido paso a paso de cada pantalla
 import * as Dashboard from './views/dashboard.js';
@@ -82,7 +83,7 @@ setAuthErrorHandler((msg) => {
 });
 
 async function loadData() {
-  state.data = await call('getData');
+  state.data = separarActividades(await call('getData'));
   state.user = state.data.user;
   if (!state.mes) state.mes = state.data.hoy.slice(0, 7);
 }

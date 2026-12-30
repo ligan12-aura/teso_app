@@ -17,7 +17,7 @@ const ACCIONES = {
   saveVisita: 'Guardó una visita', deleteVisita: 'Eliminó una visita',
   saveGrupoHogar: 'Guardó un discipulado', deleteGrupoHogar: 'Eliminó un discipulado', savePersonaHogar: 'Guardó una persona de discipulado', deletePersonaHogar: 'Eliminó una persona de discipulado',
   saveAsistenciaHogar: 'Guardó una asistencia de discipulado', deleteAsistenciaHogar: 'Eliminó una asistencia de discipulado',
-  saveActividad: 'Guardó una actividad', deleteActividad: 'Eliminó una actividad', setConfirmados: 'Actualizó inscritos', registrarPagoCuota: 'Registró el pago de una cuota', anularPagoCuota: 'Anuló el pago de una cuota',
+  saveActividad: 'Guardó una actividad', deleteActividad: 'Eliminó una actividad', cerrarActividad: 'Cerró una actividad', reabrirActividad: 'Reabrió una actividad', setConfirmados: 'Actualizó inscritos', registrarPagoCuota: 'Registró el pago de una cuota', anularPagoCuota: 'Anuló el pago de una cuota',
   saveMinisterio: 'Guardó un ministerio', saveUsuario: 'Guardó un usuario', deleteUsuario: 'Eliminó un usuario', saveConfig: 'Cambió la configuración',
   confirmarCelular: 'Confirmó un celular para WhatsApp',
   saveCompromiso: 'Guardó un compromiso pro templo', deleteCompromiso: 'Eliminó un compromiso pro templo',

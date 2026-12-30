@@ -1,6 +1,6 @@
 import { pesos, formatoPesos, icon, esc, money, moneyShort, cap, mesLargo, mesCorto, fecha, chart, COLOR, monthPicker, bindMonthPicker, modal, formData, toast, confirmar, verArchivo, emptyState, sinTildes, coincide } from '../ui.js';
 import { call } from '../api.js';
-import { split, saldoGeneralHasta, monthsBack, serieGeneral, porGrupo, grupoDe, presupuestoGeneralMensual, lideraMinisterio, presupuestoPorTipo } from '../calc.js';
+import { split, saldoGeneralHasta, monthsBack, serieGeneral, porGrupo, grupoDe, presupuestoGeneralMensual, lideraMinisterio, presupuestoPorTipo, actividadesAbiertas, cuentaEnPresupuesto } from '../calc.js';
 import { PALETA } from '../ui.js';
 import { abrirFormMovimiento } from './movform.js';
 import { renderSeccion as renderActividades, tabsTesoreria, actividadesGenerales } from './actividadesGeneral.js';
@@ -80,6 +80,14 @@ export function transferirAMinisterio(ctx) {
   });
 }
 
+// Aviso de lo que llevan las actividades abiertas, que va aparte del saldo de caja
+export function avisoActividades(data) {
+  const { abiertas, neto } = actividadesAbiertas(data);
+  if (!abiertas.length) return '';
+  const una = abiertas.length === 1;
+  return `<a class="alert-strip" href="#/general/${una ? `actividad/${abiertas[0].id}` : 'actividades'}">${icon('calendar')} <span>${una ? `La actividad <strong>${esc(abiertas[0].nombre)}</strong> lleva` : `<strong>${abiertas.length} actividades abiertas</strong> llevan`} <strong>${neto < 0 ? '−' : '+'}${money(Math.abs(neto))}</strong>, aparte del saldo de caja. Pasa a la caja al cerrarla${una ? '' : 's'}.</span>${icon('chevR')}</a>`;
+}
+
 export function render(root, ctx) {
   // Tesorería → Actividades (y el detalle de una actividad)
   if (['actividades', 'actividad'].includes(ctx.params?.[0])) return renderActividades(root, ctx);
@@ -127,6 +135,7 @@ export function render(root, ctx) {
     </div>
   </section>
   ${tabsTesoreria('')}
+  ${avisoActividades(data)}
 
   <section class="kpis kpis-4">
     <article class="kpi"><span class="kpi-label"><i class="dot" style="background:${COLOR.ingreso}"></i> Ingresos</span><strong class="kpi-value">${money(s.ingresos)}</strong></article>
@@ -140,7 +149,7 @@ export function render(root, ctx) {
     <div class="chart-box"><canvas id="ch-gen"></canvas></div>
   </article>
 
-  ${franjaPresupuesto(data, s.gastos, filtros.periodo === 'mes' ? `de ${mesLargo(mes)}` : `del año ${anio}`, filtros.periodo === 'mes' ? [mes] : Array.from({ length: 12 }, (_, i) => `${anio}-${String(i + 1).padStart(2, '0')}`))}
+  ${franjaPresupuesto(data, periodoMovs.filter(cuentaEnPresupuesto).reduce((t, m) => t + m.monto, 0), filtros.periodo === 'mes' ? `de ${mesLargo(mes)}` : `del año ${anio}`, filtros.periodo === 'mes' ? [mes] : Array.from({ length: 12 }, (_, i) => `${anio}-${String(i + 1).padStart(2, '0')}`))}
 
   ${tarjetaPresupuestoTipos(data, mes)}
 
@@ -178,7 +187,7 @@ export function render(root, ctx) {
             <td class="num hide-sm muted">${saldoTras.has(m.id) ? money(saldoTras.get(m.id)) : ''}</td>
             <td class="row-actions">
               ${m.archivoId ? `<button class="icon-btn sm" data-ver="${m.id}" title="Ver comprobante">${icon('receipt', 16)}</button>` : ''}
-              ${m.origen === 'protemplo' ? `<a class="icon-btn sm ghost" href="#/protemplo" title="Aporte de un hermano comprometido: se corrige en Pro templo">${icon('lock', 15)}</a>` : m.origen === 'aporte' ? `<button class="icon-btn sm danger" data-anular-aporte="${m.id}" title="Anular transferencia al ministerio">${icon('trash', 16)}</button>` : !['transferencia', 'diezmo', 'cuota'].includes(m.origen) ? `<button class="icon-btn sm" data-edit="${m.id}" title="Editar">${icon('edit', 16)}</button><button class="icon-btn sm danger" data-del="${m.id}" title="Eliminar">${icon('trash', 16)}</button>` : `<span class="icon-btn sm ghost" title="${m.origen === 'diezmo' ? 'Diezmo por hermano: se corrige en el apartado Diezmos' : m.origen === 'cuota' ? 'Cuota de una actividad: se anula desde la actividad' : 'Transferencia de ítem: se anula desde el detalle del ministerio'}">${icon('lock', 15)}</span>`}
+              ${m.origen === 'protemplo' ? `<a class="icon-btn sm ghost" href="#/protemplo" title="Aporte de un hermano comprometido: se corrige en Pro templo">${icon('lock', 15)}</a>` : m.origen === 'aporte' ? `<button class="icon-btn sm danger" data-anular-aporte="${m.id}" title="Anular transferencia al ministerio">${icon('trash', 16)}</button>` : !['transferencia', 'diezmo', 'cuota', 'actividad'].includes(m.origen) ? `<button class="icon-btn sm" data-edit="${m.id}" title="Editar">${icon('edit', 16)}</button><button class="icon-btn sm danger" data-del="${m.id}" title="Eliminar">${icon('trash', 16)}</button>` : `<span class="icon-btn sm ghost" title="${m.origen === 'diezmo' ? 'Diezmo por hermano: se corrige en el apartado Diezmos' : m.origen === 'actividad' ? 'Resultado de una actividad cerrada: se cambia reabriendo la actividad' : m.origen === 'cuota' ? 'Cuota de una actividad: se anula desde la actividad' : 'Transferencia de ítem: se anula desde el detalle del ministerio'}">${icon('lock', 15)}</span>`}
             </td>
           </tr>`).join('')}
         </tbody>
@@ -318,7 +327,7 @@ function franjaPresupuesto(data, gastado, etiqueta, meses) {
   const pct = gastado / lim;
   const cls = pct > 1 ? 'over' : pct >= 0.9 ? 'near' : '';
   return `<section class="pres-strip ${cls}">
-    <div class="ps-txt"><span>${icon('wallet', 16)} Presupuesto ${etiqueta}</span><strong>${money(lim)}</strong><small>todos los gastos, incluidos los ítems</small></div>
+    <div class="ps-txt"><span>${icon('wallet', 16)} Presupuesto ${etiqueta}</span><strong>${money(lim)}</strong><small>todos los gastos e ítems, sin las actividades</small></div>
     <div class="ps-bar">
       <div class="progress"><span style="width:${Math.min(100, pct * 100)}%"></span></div>
       <div class="ps-nums"><span>Gastado <b>${money(gastado)}</b> (${Math.round(pct * 100)}%)</span><span>${lim >= gastado ? `Disponible <b>${money(lim - gastado)}</b>` : `<b class="gasto">Excedido en ${money(gastado - lim)}</b>`}</span></div>

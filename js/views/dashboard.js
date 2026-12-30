@@ -1,6 +1,6 @@
 import { icon, esc, money, moneyShort, cap, mesLargo, mesCorto, mesNombre, fechaCorta, chart, PALETA, COLOR, ring, sparkline, badgeEstado, monthPicker, bindMonthPicker, prevMonth, emptyState } from '../ui.js';
-import { presupuestoGeneralMensual, monthsBack, serieGeneral, saldoGeneralHasta, movsGeneralesMes, split, porCategoria, porGrupo, resumenMinisterio, estadoDe, transferenciaDe } from '../calc.js';
-import { nuevoMovGeneral, registrarCulto } from './general.js';
+import { presupuestoGeneralMensual, monthsBack, serieGeneral, saldoGeneralHasta, movsGeneralesMes, split, porCategoria, porGrupo, resumenMinisterio, estadoDe, transferenciaDe, cuentaEnPresupuesto } from '../calc.js';
+import { nuevoMovGeneral, registrarCulto, avisoActividades } from './general.js';
 
 export function render(root, ctx) {
   const { data, mes } = ctx;
@@ -15,6 +15,7 @@ export function render(root, ctx) {
   const ministerios = data.ministerios.filter((m) => m.activo);
   const itemsTotal = ministerios.reduce((a, m) => a + m.itemMensual, 0);
   const presTotal = presupuestoGeneralMensual(data, mes);
+  const gastoPres = movsMes.filter(cuentaEnPresupuesto).reduce((a, m) => a + m.monto, 0);
   const mesRend = prevMonth(mes);
   const delta = (a, b) => (b ? (a - b) / b : 0);
   const pct = (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`;
@@ -41,6 +42,8 @@ export function render(root, ctx) {
 
   ${pendientesRev ? `<a class="alert-strip" href="#/rendiciones">${icon('send')} <span><strong>${pendientesRev} rendición${pendientesRev > 1 ? 'es' : ''}</strong> de ${mesNombre(mesRend)} esperando tu revisión</span>${icon('chevR')}</a>` : ''}
 
+  ${avisoActividades(data)}
+
   <section class="kpis">
     <article class="kpi kpi-hero">
       <span class="kpi-label">${icon('wallet', 16)} Saldo en caja ${mes === hoyMes ? 'hoy' : `a fin de ${mesNombre(mes)}`}</span>
@@ -56,7 +59,7 @@ export function render(root, ctx) {
     <article class="kpi">
       <span class="kpi-label"><i class="dot" style="background:${COLOR.gasto}"></i> Gastos de ${mesNombre(mes)}</span>
       <strong class="kpi-value">${money(actual.gastos)}</strong>
-      ${presTotal ? `<div class="pres-mini"><div class="progress"><span style="width:${Math.min(100, (actual.gastos / presTotal) * 100)}%;${actual.gastos > presTotal ? 'background:var(--rose)' : ''}"></span></div><small>${Math.round((actual.gastos / presTotal) * 100)}% del presupuesto (${moneyShort(presTotal)})</small></div>` : ''}
+      ${presTotal ? `<div class="pres-mini"><div class="progress"><span style="width:${Math.min(100, (gastoPres / presTotal) * 100)}%;${gastoPres > presTotal ? 'background:var(--rose)' : ''}"></span></div><small>${Math.round((gastoPres / presTotal) * 100)}% del presupuesto (${moneyShort(presTotal)})</small></div>` : ''}
       <span class="trend ${actual.gastos <= anterior.gastos ? 'up' : 'down'}">${icon(actual.gastos >= anterior.gastos ? 'up' : 'down', 14)} ${pct(delta(actual.gastos, anterior.gastos))} vs ${mesNombre(anterior.mes)}</span>
     </article>
     <article class="kpi">
