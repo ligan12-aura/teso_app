@@ -1361,6 +1361,9 @@ body.is-login .guia-btn { display: none; }
 .act-dos { align-items: start; }
 .ins-list li > div:first-child { flex: 1 1 220px; min-width: 0; }
 .ins-list .ins-pago { margin-left: auto; }
+/* confirmados: bloque de alto limitado que se desliza por dentro (los -10px dejan espacio al fondo de cada fila) */
+.ins-scroll { max-height: min(56vh, 460px); overflow-y: auto; margin: 0 -10px; padding: 0 10px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
+.ins-scroll li:last-child { border-bottom: 0; }
 .ins-list b > .ico, .act-grid-partes td > .ico { vertical-align: -2px; color: var(--muted); }
 .ins-list li.ins-toca { margin: 0 -10px; padding: 10px; transition: background-color 150ms var(--ease-out); }
 .ins-list li.ins-toca.ins-carga { padding-left: 28px; }

@@ -312,7 +312,7 @@ function renderActividad(root, ctx, aid) {
         <div class="head-actions"><button class="btn btn-primary btn-sm" data-confirmar>${icon('users', 16)} Elegir miembros</button><button class="btn btn-ghost btn-sm" data-nomiembro>${icon('plus', 15)} No miembro</button></div></header>
       ${ins.length ? `<div class="pick-tools"><div class="search">${icon('search', 16)}<input type="search" placeholder="Buscar confirmado…" value="${esc(buscaConf.id === a.id ? buscaConf.q : '')}" data-buscar-conf aria-label="Buscar confirmado"></div></div>
       <p class="muted small" data-sin-conf hidden>Nadie coincide con la búsqueda.</p>
-      <ul class="ins-list">${ins.map((x) => {
+      <ul class="ins-list ins-scroll" aria-label="Confirmados">${ins.map((x) => {
         const m = mb[x.miembroId];
         const adulto = x.cargoDe && r.ins.find((y) => y.id === x.cargoDe);
         const cargas = cargasDe(r.ins, x);
@@ -388,8 +388,11 @@ function renderActividad(root, ctx, aid) {
       filas.forEach((li) => { li.hidden = !!q && !coincide(li.dataset.nombre, q); });
       root.querySelector('[data-sin-conf]').hidden = !q || filas.some((li) => !li.hidden);
     };
-    buscarC.addEventListener('input', filtrarC);
+    const listaC = root.querySelector('.ins-scroll');
+    buscarC.addEventListener('input', () => { filtrarC(); listaC.scrollTop = 0; });
     if (buscarC.value) filtrarC();
+    if (posConf.id === a.id) listaC.scrollTop = posConf.top;
+    listaC.addEventListener('scroll', () => { posConf = { id: a.id, top: listaC.scrollTop }; }, { passive: true });
   }
   // tocar a un confirmado abre su asistencia por partes (los botones de la fila siguen haciendo lo suyo)
   root.querySelectorAll('.ins-toca').forEach((li) => li.addEventListener('click', (e) => {
@@ -567,6 +570,8 @@ function editarInscrito(ctx, a, r, x, nombreIns) {
 
 // lo buscado en los confirmados (se mantiene al guardar, porque la página se vuelve a dibujar)
 let buscaConf = { id: '', q: '' };
+// hasta dónde se deslizó la lista de confirmados (para no volver al principio después de guardar)
+let posConf = { id: '', top: 0 };
 // "Va a todo" o "No va a 2 partes" (los cobros por el día no cuentan para quien aloja). Se dice cuántas faltan y no
 // "3 de 5", porque el total cambia según la persona y parecía un error
 function textoAsistencia(partes, x) {
