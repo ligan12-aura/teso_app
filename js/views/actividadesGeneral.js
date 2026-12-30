@@ -30,7 +30,14 @@ export const textoCargas = (x) => {
   return [ad ? `${ad} adulto${ad === 1 ? '' : 's'}` : '', ni ? `${ni} niño${ni === 1 ? '' : 's'}` : ''].filter(Boolean).join(' y ');
 };
 export const cuotaCargas = (a, x) => (Number(x.cargasAdultos) || 0) * cuotaPersona(a, { ...x, nino: '' }) + (Number(x.cargasNinos) || 0) * cuotaPersona(a, { ...x, nino: 'si' });
-export const cuotaTotal = (a, ins, x) => cuotaPersona(a, x) + cuotaCargas(a, x) + cargasDe(ins, x).reduce((s, h) => s + cuotaPersona(a, h), 0);
+export const cuotaTotal = (a, ins, x) => cuotaPersona(a, x) + cuotaCargas(a, x) + cargasDe(ins, x).reduce((s, h) => s + cuotaPersona(a, h) + cuotaCargas(a, h), 0);
+// invitados de un inscrito: un grupo asociado a él (cargoDe) con su propia asistencia. La fila cuenta como una
+// persona (niño si son todos niños) y las demás van en cargasAdultos y cargasNinos
+export const cantidadGrupo = (x) => ({ cargasAdultos: (x.nino === 'si' ? 0 : 1) + (Number(x.cargasAdultos) || 0), cargasNinos: (x.nino === 'si' ? 1 : 0) + (Number(x.cargasNinos) || 0) });
+export const esGrupo = (x) => !!x.cargoDe && !x.miembroId;
+export const textoGrupo = (x) => textoCargas(cantidadGrupo(x));
+// personas a cargo de un inscrito: sus cargas sin nombre y sus invitados
+export const personasACargo = (ins, x) => nCargas(x) + cargasDe(ins, x).reduce((s, h) => s + 1 + nCargas(h), 0);
 export const textoCuota = (a) => {
   const partes = partesDe(a);
   if (partes.length) return `por partes (${partes.length}) · completo ${money(cuotaPersona(a, {}))}${partes.some((pt) => pt.tipo === 'dia') && partes.some((pt) => pt.tipo === 'noche') ? ` · sin alojar ${money(partes.find((pt) => pt.tipo === 'dia').precio)} por día` : ''}`;
@@ -290,6 +297,7 @@ function renderActividad(root, ctx, aid) {
   // cada adulto seguido de las personas a su cargo
   const porNombre = (l) => [...l].sort((x, y) => nombreIns(x).localeCompare(nombreIns(y), 'es'));
   const ins = porNombre(r.ins.filter((x) => !x.cargoDe || !r.ins.some((y) => y.id === x.cargoDe))).flatMap((x) => [x, ...porNombre(cargasDe(r.ins, x))]);
+  const titulares = r.ins.filter((x) => !x.cargoDe || !r.ins.some((y) => y.id === x.cargoDe)).length;
   const cuotasMovs = r.movs.filter((x) => x.origen === 'cuota');
   const otros = r.movs.filter((x) => x.origen !== 'cuota').sort((x, y) => (y.fecha + y.creadoEn).localeCompare(x.fecha + x.creadoEn));
 
@@ -300,7 +308,7 @@ function renderActividad(root, ctx, aid) {
     <button class="btn btn-ghost danger-txt" data-eliminar>${icon('trash', 16)} Eliminar</button>`, true)}
   <p class="act-meta"><span class="am-item">${icon('clock', 15)} ${cap(fecha(a.fecha))}${a.fechaFin && a.fechaFin !== a.fecha ? ` al ${fecha(a.fechaFin)}` : ''}</span><span class="am-item am-txt">Cuota <b>${esc(textoCuota(a))}</b></span><span class="am-item">${a.estado === 'cerrada' ? '<span class="badge st-open">Cerrada</span>' : '<span class="badge st-ok">Abierta</span>'}</span>${a.descripcion ? `<span class="am-desc muted">${esc(a.descripcion)}</span>` : ''}</p>
   <section class="kpis kpis-4">
-    <article class="kpi"><span class="kpi-label">${icon('users', 15)} Personas que van</span><strong class="kpi-value">${personasTot.total}</strong><span class="kpi-sub">${r.ins.length ? `${personasTot.adultos} adulto${personasTot.adultos === 1 ? '' : 's'}${personasTot.ninos ? ` · ${personasTot.ninos} niño${personasTot.ninos === 1 ? '' : 's'}` : ''} · ${r.ins.length} inscrito${r.ins.length === 1 ? '' : 's'}${personasTot.total > r.ins.length ? ` y ${personasTot.total - r.ins.length} carga${personasTot.total - r.ins.length === 1 ? '' : 's'}` : ''}` : 'aún no hay inscritos'}</span></article>
+    <article class="kpi"><span class="kpi-label">${icon('users', 15)} Personas que van</span><strong class="kpi-value">${personasTot.total}</strong><span class="kpi-sub">${r.ins.length ? `${personasTot.adultos} adulto${personasTot.adultos === 1 ? '' : 's'}${personasTot.ninos ? ` · ${personasTot.ninos} niño${personasTot.ninos === 1 ? '' : 's'}` : ''} · ${titulares} inscrito${titulares === 1 ? '' : 's'}${personasTot.total > titulares ? ` y ${personasTot.total - titulares} a su cargo` : ''}` : 'aún no hay inscritos'}</span></article>
     <article class="kpi"><span class="kpi-label">${icon('checkCircle', 15)} Cuotas pagadas</span><strong class="kpi-value">${r.pagados} <small class="kpi-pct">de ${r.conCuota} persona${r.conCuota === 1 ? '' : 's'}</small></strong><span class="kpi-sub">recaudado ${money(r.cuotas)}${r.porCobrar ? ` · falta <b>${money(r.porCobrar)}</b>` : ''}</span></article>
     <article class="kpi"><span class="kpi-label"><i class="dot" style="background:var(--rose)"></i> Gastos</span><strong class="kpi-value">${money(r.gastos)}</strong><span class="kpi-sub">${r.otrosIngresos ? `otros ingresos ${money(r.otrosIngresos)}` : 'asociados a la actividad'}</span></article>
     <article class="kpi kpi-dark"><span class="kpi-label">Resultado de la actividad</span><strong class="kpi-value">${money(r.resultado)}</strong><span class="kpi-sub">${r.resultado < 0 ? 'la diferencia sale de la caja de la iglesia' : 'entradas menos salidas'}</span></article>
@@ -317,16 +325,17 @@ function renderActividad(root, ctx, aid) {
         const adulto = x.cargoDe && r.ins.find((y) => y.id === x.cargoDe);
         const cargas = cargasDe(r.ins, x);
         const total = cuotaTotal(a, r.ins, x);
-        const etiquetas = `${x.nino === 'si' ? ' <span class="tag tag-ambar">Niño</span>' : ''}${!x.miembroId ? ' <span class="tag tag-gris">No miembro</span>' : ''}`;
-        const conCargas = [textoCargas(x), cargas.length ? `${cargas.length} inscrito${cargas.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' y ');
-        const sub = adulto ? `a cargo de ${esc(nombreIns(adulto))}` : conCargas ? `con ${esc(conCargas)} a su cargo · cuota total ${money(total)}` : (m?.celular ? esc(m.celular) : '');
+        const invitados = cargas.reduce((s, h) => s + 1 + nCargas(h), 0);
+        const etiquetas = adulto && esGrupo(x) ? (/^invitad/i.test(x.nombre) ? '' : ' <span class="tag tag-gris">Invitados</span>') : `${x.nino === 'si' ? ' <span class="tag tag-ambar">Niño</span>' : ''}${!x.miembroId ? ' <span class="tag tag-gris">No miembro</span>' : ''}`;
+        const conCargas = [textoCargas(x), invitados ? `${invitados} invitado${invitados === 1 ? '' : 's'}` : ''].filter(Boolean).join(' y ');
+        const sub = adulto ? `${esGrupo(x) ? `${esc(textoGrupo(x))} · ${money(cuotaPersona(a, x) + cuotaCargas(a, x))} · ` : ''}a cargo de ${esc(nombreIns(adulto))}` : conCargas ? `con ${esc(conCargas)} a su cargo · cuota total ${money(total)}` : (m?.celular ? esc(m.celular) : '');
         const pago = adulto
           ? `<div class="ins-pago">${adulto.movId ? `<span class="badge st-ok">${icon('check', 13)} Pagado con ${esc(nombreIns(adulto).split(' ')[0])}</span>` : `<span class="badge st-open">Lo paga ${esc(nombreIns(adulto).split(' ')[0])}</span>`}</div>`
           : x.movId ? `<div class="ins-pago"><span class="badge st-ok">${icon('check', 13)} Pagó ${money(x.pagoMonto)}</span>${total > (Number(x.pagoMonto) || 0) ? `<span class="badge st-obs" title="La actividad cambió después del pago: anula el pago y regístralo de nuevo por el total">Falta ${money(total - x.pagoMonto)}</span>` : total < (Number(x.pagoMonto) || 0) ? `<span class="badge st-open" title="La actividad cambió después del pago">Pagó ${money(x.pagoMonto - total)} de más</span>` : ''}<small class="muted">${fecha(x.fechaPago)}</small><button class="link-btn" data-anular="${x.id}">Anular</button></div>`
           : !total ? `<div class="ins-pago"><span class="badge st-open">Sin cuota</span></div>`
           : `<div class="ins-pago"><span class="badge st-obs">Pendiente · ${money(total)}</span><button class="btn btn-soft-green btn-sm" data-pagar="${x.id}">${icon('down', 15)} Registrar pago</button></div>`;
         return `<li class="${adulto ? 'ins-carga' : ''}${partesAct.length ? ' ins-toca' : ''}" data-ins="${x.id}" data-nombre="${esc(sinTildes(nombreIns(x) + (adulto ? ' ' + nombreIns(adulto) : '')))}">
-          <div><b>${adulto ? icon('dentro', 14) + ' ' : ''}${esc(nombreIns(x))}</b>${etiquetas}<button class="icon-btn sm" data-editar-ins="${x.id}" title="Niño, cargas y nombre" aria-label="Editar inscrito">${icon('edit', 14)}</button>${!x.movId && !(adulto && adulto.movId) ? `<button class="icon-btn sm danger" data-quitar-ins="${x.id}" title="Quitar de la actividad" aria-label="Quitar a ${esc(nombreIns(x))} de la actividad">${icon('trash', 14)}</button>` : ''}${sub ? `<br><small class="muted">${sub}</small>` : ''}${partesAct.length ? `<br><button type="button" class="link-btn ins-asis" data-asistencia="${x.id}" aria-label="Asistencia de ${esc(nombreIns(x))}: ${textoAsistencia(partesAct, x)}">${icon({ 'Va a todo': 'checkCircle', 'No va a ninguna parte': 'alert' }[textoAsistencia(partesAct, x)] || 'calendar', 14)} ${textoAsistencia(partesAct, x)}</button>` : ''}</div>
+          <div><b>${adulto ? icon('dentro', 14) + ' ' : ''}${esc(nombreIns(x))}</b>${etiquetas}<button class="icon-btn sm" data-editar-ins="${x.id}" title="${adulto && esGrupo(x) ? 'Cantidad y nombre' : 'Niño, cargas y nombre'}" aria-label="Editar a ${esc(nombreIns(x))}">${icon('edit', 14)}</button>${!x.movId && !(adulto && adulto.movId) ? `<button class="icon-btn sm danger" data-quitar-ins="${x.id}" title="Quitar de la actividad" aria-label="Quitar a ${esc(nombreIns(x))} de la actividad">${icon('trash', 14)}</button>` : ''}${sub ? `<br><small class="muted">${sub}</small>` : ''}${partesAct.length ? `<br><button type="button" class="link-btn ins-asis" data-asistencia="${x.id}" aria-label="Asistencia de ${esc(nombreIns(x))}: ${textoAsistencia(partesAct, x)}">${icon({ 'Va a todo': 'checkCircle', 'No va a ninguna parte': 'alert' }[textoAsistencia(partesAct, x)] || 'calendar', 14)} ${textoAsistencia(partesAct, x)}</button>${!x.cargoDe && !x.movId ? `<button type="button" class="link-btn ins-asis ins-invitar" data-invitar="${x.id}" aria-label="Agregar invitados de ${esc(nombreIns(x))}">${icon('plus', 14)} Invitados</button>` : ''}` : ''}</div>
           ${pago}
         </li>`;
       }).join('')}</ul>` : emptyState('Aún no hay confirmados. Usa <b>Elegir miembros</b> o agrega a quien <b>no es miembro</b>.', 'users')}
@@ -430,16 +439,17 @@ function renderActividad(root, ctx, aid) {
   // quitar a un confirmado (miembro o no) que aún no pagó
   root.querySelectorAll('[data-quitar-ins]').forEach((b) => b.addEventListener('click', async () => {
     const x = r.ins.find((y) => y.id === b.dataset.quitarIns);
-    const nSin = nCargas(x), conNombre = cargasDe(r.ins, x).length;
-    const extra = [nSin ? ` junto con ${nSin === 1 ? 'su carga' : `sus ${nSin} cargas`}` : '', ''].join('');
-    const aviso = conNombre ? `<br><small class="muted">${conNombre === 1 ? 'La persona inscrita a su cargo queda inscrita y pagará su propia cuota.' : `Las ${conNombre} personas inscritas a su cargo quedan inscritas y pagarán su propia cuota.`}</small>` : '';
-    if (!(await confirmar(`¿Quitar a <b>${esc(nombreIns(x))}</b> de la actividad${extra}?${aviso}`, { boton: 'Quitar', danger: true }))) return;
+    if (!(await confirmarQuitar(r, x, nombreIns))) return;
     await accion('deleteInscripcionGeneral', { id: x.id }, 'Quitado de la actividad');
   }));
-  root.querySelectorAll('[data-editar-ins]').forEach((b) => b.addEventListener('click', () => editarInscrito(ctx, a, r, r.ins.find((y) => y.id === b.dataset.editarIns), nombreIns)));
+  root.querySelectorAll('[data-editar-ins]').forEach((b) => b.addEventListener('click', () => {
+    const x = r.ins.find((y) => y.id === b.dataset.editarIns), adulto = esGrupo(x) && r.ins.find((y) => y.id === x.cargoDe);
+    if (adulto) editarInvitados(ctx, a, r, adulto, x, nombreIns); else editarInscrito(ctx, a, r, x, nombreIns);
+  }));
+  root.querySelectorAll('[data-invitar]').forEach((b) => b.addEventListener('click', () => editarInvitados(ctx, a, r, r.ins.find((y) => y.id === b.dataset.invitar), null, nombreIns)));
   root.querySelectorAll('[data-pagar]').forEach((b) => b.addEventListener('click', () => {
     const x = r.ins.find((y) => y.id === b.dataset.pagar);
-    registrarPago(ctx, a, x, nombreIns(x), cuotaTotal(a, r.ins, x), cargasDe(r.ins, x).length);
+    registrarPago(ctx, a, x, nombreIns(x), cuotaTotal(a, r.ins, x), personasACargo(r.ins, x));
   }));
   root.querySelectorAll('[data-anular]').forEach((b) => b.addEventListener('click', async () => {
     const x = r.ins.find((y) => y.id === b.dataset.anular);
@@ -530,6 +540,46 @@ function registrarPago(ctx, a, ins, nombre, total, nCargas) {
   });
 }
 
+function confirmarQuitar(r, x, nombreIns) {
+  const n = nCargas(x), inv = cargasDe(r.ins, x).reduce((s, h) => s + 1 + nCargas(h), 0);
+  const extra = esGrupo(x) ? ` (${esc(textoGrupo(x))})` : n ? ` junto con ${n === 1 ? 'su carga' : `sus ${n} cargas`}` : '';
+  const aviso = inv ? `<br><small class="muted">${inv === 1 ? 'Su invitado queda inscrito y pagará su propia cuota.' : `Sus ${inv} invitados quedan inscritos y pagarán su propia cuota.`} Si tampoco van, quítalos primero.</small>` : '';
+  return confirmar(`¿Quitar a <b>${esc(nombreIns(x))}</b>${extra} de la actividad?${aviso}`, { boton: 'Quitar', danger: true });
+}
+
+// Invitados de un inscrito (miembro o no): cuántos adultos y niños. Tienen su propia asistencia por partes y su cuota
+// la paga ese inscrito. Una persona puede tener más de un grupo (por ejemplo, unos alojan y otros van por el día)
+async function editarInvitados(ctx, a, r, adulto, x, nombreIns) {
+  const de = nombreIns(adulto), c = x ? cantidadGrupo(x) : { cargasAdultos: 1, cargasNinos: 0 };
+  const pagado = !!adulto.movId, dis = pagado ? 'disabled' : '';
+  let nuevo = '';
+  const ok = await modal({
+    title: x ? esc(nombreIns(x)) : `Invitados de ${esc(de)}`,
+    body: `
+      <p class="muted small">${pagado ? 'La cuota ya está pagada: para cambiar la cantidad, anula el pago primero.' : `Su cuota la paga ${esc(de)}. ${x ? 'Todos los de este grupo van a las mismas partes.' : 'Al agregarlos eliges a qué partes van; si unos van a partes distintas de otros, agrégalos en grupos separados.'}`}</p>
+      <div class="form-row">
+        <label class="field"><span>Adultos</span><input type="number" name="adultos" min="0" max="20" value="${c.cargasAdultos}" ${dis}></label>
+        <label class="field"><span>Niños</span><input type="number" name="ninos" min="0" max="20" value="${c.cargasNinos}" ${dis}></label>
+      </div>
+      <label class="field"><span>Nombre del grupo (opcional)</span><input name="nombre" maxlength="80" placeholder="Invitados de ${esc(de)}" value="${esc(x?.nombre || '')}"></label>
+      ${x && !pagado ? '<label class="check"><input type="checkbox" name="soltar"> Que paguen su propia cuota, aparte</label>' : ''}`,
+    submitLabel: x ? 'Guardar' : 'Agregar',
+    async onSubmit(f) {
+      const ad = Math.round(+f.adultos.value || 0), ni = Math.round(+f.ninos.value || 0);
+      if (ad < 0 || ni < 0 || ad > 20 || ni > 20) throw new Error('Hasta 20 adultos y 20 niños por grupo');
+      if (!ad && !ni) throw new Error('Indica cuántos invitados van');
+      const res = await call('saveInscripcionGeneral', {
+        actividadId: a.id, id: x?.id, nombre: f.nombre.value.trim() || `Invitados de ${de}`.slice(0, 80), cargoDe: f.soltar?.checked ? '' : adulto.id,
+        nino: !ad, cargasAdultos: ad ? ad - 1 : 0, cargasNinos: ad ? ni : ni - 1
+      });
+      if (!x) nuevo = res.id;
+      toast(x ? 'Invitados actualizados' : 'Invitados agregados');
+      await ctx.refresh();
+    }
+  });
+  if (ok && nuevo) await pedirAsistencia(ctx, a.id, [nuevo]);
+}
+
 // Inscrito: alguien que no es miembro (solo el nombre), si es niño y a cargo de qué adulto (su cuota se suma a la del adulto)
 async function editarInscrito(ctx, a, r, x, nombreIns) {
   let nuevo = '';
@@ -542,7 +592,7 @@ async function editarInscrito(ctx, a, r, x, nombreIns) {
       ${noMiembro ? `<label class="field"><span>Nombre</span><input name="nombre" maxlength="80" required placeholder="Nombre y apellido" value="${esc(x?.nombre || '')}"></label>` : ''}
       <label class="check"><input type="checkbox" name="nino" ${x?.nino === 'si' ? 'checked' : ''}> Es niño <small class="muted">(${precioNino})</small></label>
       ${!x?.cargoDe ? `<h4 class="act-sub">Cargas</h4>
-        <p class="muted small">Personas que vienen con ${noMiembro ? 'esta persona y cuya cuota paga ella (familia, invitados…)' : 'este hermano y cuya cuota paga él (hijos, cónyuge…)'}. No hace falta escribir sus nombres.</p>
+        <p class="muted small">Personas que vienen con ${noMiembro ? 'esta persona y cuya cuota paga ella (familia, invitados…)' : 'este hermano y cuya cuota paga él (hijos, cónyuge…)'}. No hace falta escribir sus nombres.${partesDe(a).length ? ' Van a las mismas partes; si alguien va a otras, agrégalo con <b>Invitados</b> en la lista.' : ''}</p>
         <div class="form-row">
           <label class="field"><span>Adultos a su cargo</span><input type="number" name="cargasAdultos" min="0" max="20" value="${Number(x?.cargasAdultos) || 0}"></label>
           <label class="field"><span>Niños a su cargo</span><input type="number" name="cargasNinos" min="0" max="20" value="${Number(x?.cargasNinos) || 0}"></label>
@@ -562,7 +612,7 @@ async function editarInscrito(ctx, a, r, x, nombreIns) {
       f.nino.addEventListener('change', calc);
       calc();
       f.querySelector('[data-quitar-ins]')?.addEventListener('click', async () => {
-        if (!(await confirmar(`¿Quitar a <b>${esc(nombreIns(x))}</b> de la actividad${nCargas(x) ? ` junto con ${nCargas(x) === 1 ? 'su carga' : `sus ${nCargas(x)} cargas`}` : ''}?`, { boton: 'Quitar', danger: true }))) return;
+        if (!(await confirmarQuitar(r, x, nombreIns))) return;
         try { await call('deleteInscripcionGeneral', { id: x.id }); toast('Quitado de la actividad'); f.closest('.modal-wrap')?.querySelector('[data-close]')?.click(); await ctx.refresh(); } catch (e) { toast(e.message, 'err'); }
       });
     },
@@ -621,16 +671,16 @@ function asistenciaInscrito(ctx, a, r, x, nombreIns, nuevo = null) {
   return modal({
     title: `Asistencia · ${esc(nombreIns(x))}`,
     body: `
-      ${nuevo ? `<p class="muted small">${nuevo.total > 1 ? `<b>${nuevo.pos} de ${nuevo.total}</b> · ` : ''}Ya está en la lista. Desmarca las partes a las que no va.</p>` : ''}
+      ${nuevo ? `<p class="muted small">${nuevo.total > 1 ? `<b>${nuevo.pos} de ${nuevo.total}</b> · ` : ''}${esGrupo(x) ? 'Ya están en la lista. Desmarca las partes a las que no van.' : 'Ya está en la lista. Desmarca las partes a las que no va.'}</p>` : ''}
       ${pagado ? `<p class="asis-aviso">${icon('alert', 15)} <span>La cuota ya está pagada${x.movId ? '' : ` con la de ${esc(nombreIns(adulto))}`}. Para cambiar la asistencia, anula el pago primero.</span></p>` : ''}
-      ${nCargas(x) ? `<p class="muted small">Sus cargas (${esc(textoCargas(x))}) van a las mismas partes.</p>` : ''}
+      ${esGrupo(x) && adulto ? `<p class="muted small"><b>${esc(textoGrupo(x))}</b>, a cargo de ${esc(nombreIns(adulto))}. Lo que marques aquí no cambia la asistencia de esa persona.</p>` : nCargas(x) ? `<p class="muted small">Sus cargas (${esc(textoCargas(x))}) van a las mismas partes.</p>` : ''}
       ${dias.map((f) => `${dias.length > 1 ? `<h4 class="act-sub">${f ? cap(diaTxt(f)) : 'Otros cobros'}</h4>` : ''}<ul class="asis-lista">${partes.filter((pt) => (pt.fecha || '') === f).map((pt) => `<li><label><input type="checkbox" data-pt="${esc(pt.id)}" ${pagado ? 'disabled' : ''}><span>${esc(corto(pt))}</span><span class="muted" data-precio-pt></span></label></li>`).join('')}</ul>`).join('')}
       ${faltan.length ? `<label class="check"><input type="checkbox" name="todos"> Aplicar lo mismo ${faltan.length === 1 ? 'a la persona que falta' : `a las ${faltan.length} personas que faltan`}</label>` : ''}
       <p class="act-total asis-total" data-total-asis aria-live="polite"></p>`,
     submitLabel: faltan.length ? 'Guardar y seguir' : 'Guardar',
     hideFooter: pagado,
     onOpen(f) {
-      if (nuevo) f.querySelector('.modal-foot [data-close]').textContent = faltan.length ? 'Van a todo' : 'Va a todo';
+      if (nuevo) f.querySelector('.modal-foot [data-close]').textContent = faltan.length || esGrupo(x) ? 'Van a todo' : 'Va a todo';
       f.todos?.addEventListener('change', () => { f.querySelector('[type=submit]').textContent = f.todos.checked ? 'Guardar para todos' : 'Guardar y seguir'; });
       const pintar = () => {
         const y = { ...x, sinPartes: [...sin].join(',') };
@@ -646,7 +696,7 @@ function asistenciaInscrito(ctx, a, r, x, nombreIns, nuevo = null) {
           c.setAttribute('aria-label', `${pt.nombre}, ${txt}`);
         });
         const total = cuotaPersona(a, y) + cuotaCargas(a, y);
-        f.querySelector('[data-total-asis]').innerHTML = `Cuota${nCargas(x) ? ' con sus cargas' : ''}: <b>${money(total)}</b>${adulto ? ` <span class="muted">(la paga ${esc(nombreIns(adulto))})</span>` : ''}`;
+        f.querySelector('[data-total-asis]').innerHTML = `Cuota${esGrupo(x) ? ' del grupo' : nCargas(x) ? ' con sus cargas' : ''}: <b>${money(total)}</b>${adulto ? ` <span class="muted">(la paga ${esc(nombreIns(adulto))})</span>` : ''}`;
       };
       f.querySelectorAll('[data-pt]').forEach((c) => c.addEventListener('change', () => { if (c.checked) sin.delete(c.dataset.pt); else sin.add(c.dataset.pt); pintar(); }));
       pintar();
@@ -686,8 +736,8 @@ function tablaPartes(a, r, ins, nombreIns) {
     <p class="muted small" data-sin-resultados hidden>Nadie coincide con la búsqueda.</p>
     <div class="table-wrap partes-scroll"><table class="table act-grid-partes">
       <thead><tr><th>Inscrito</th>${partes.map((pt) => `<th class="num" title="${esc(pt.nombre)} · ${money(pt.precio)}">${esc(corto(pt))}<br><small class="muted">${money(pt.precio)}</small></th>`).join('')}<th class="num">Cuota</th></tr></thead>
-      <tbody>${ins.map((x) => `<tr class="${x.cargoDe ? 'ins-carga' : ''}" data-nombre="${esc(sinTildes(nombreIns(x)))}">
-        <td>${x.cargoDe ? icon('dentro', 13) + ' ' : ''}${esc(nombreIns(x))}${x.nino === 'si' ? ' <span class="tag tag-ambar">Niño</span>' : ''}${nCargas(x) ? `<br><small class="muted">+ ${esc(textoCargas(x))} a su cargo</small>` : ''}</td>
+      <tbody>${ins.map((x) => `<tr class="${x.cargoDe ? 'ins-carga' : ''}" data-nombre="${esc(sinTildes(nombreIns(x) + (porId[x.cargoDe] ? ' ' + nombreIns(porId[x.cargoDe]) : '')))}">
+        <td>${x.cargoDe ? icon('dentro', 13) + ' ' : ''}${esc(nombreIns(x))}${x.nino === 'si' && !esGrupo(x) ? ' <span class="tag tag-ambar">Niño</span>' : ''}${esGrupo(x) ? `<br><small class="muted">${esc(textoGrupo(x))}</small>` : nCargas(x) ? `<br><small class="muted">+ ${esc(textoCargas(x))} a su cargo</small>` : ''}</td>
         ${partes.map((pt) => pt.tipo === 'dia' && pt.fecha && alojaEnDia(partes, x, pt.fecha) ? `<td class="num"><small class="muted" title="Aloja en el lugar: no se le cobra por el día">aloja</small></td>` : `<td class="num"><input type="checkbox" data-asiste="${x.id}" data-parte="${esc(pt.id)}" ${asiste(x, pt) ? 'checked' : ''} ${bloqueado(x) ? 'disabled' : ''} aria-label="${esc(nombreIns(x))}: ${esc(pt.nombre)}"></td>`).join('')}
         <td class="num strong">${money(cuotaPersona(a, x) + cuotaCargas(a, x))}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td><b>Van</b></td>${partes.map((pt) => { const van = r.ins.filter((x) => seCobra(partes, x, pt)); const total = van.reduce((s2, x) => s2 + 1 + nCargas(x), 0); const ni = van.reduce((s2, x) => s2 + (x.nino === 'si' ? 1 : 0) + (Number(x.cargasNinos) || 0), 0); return `<td class="num"><b>${total}</b>${ni ? `<br><small class="muted">${ni} niño${ni === 1 ? '' : 's'}</small>` : ''}</td>`; }).join('')}<td class="num"><b>${money(r.ins.reduce((s2, x) => s2 + cuotaPersona(a, x) + cuotaCargas(a, x), 0))}</b></td></tr></tfoot>

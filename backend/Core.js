@@ -1460,7 +1460,7 @@ var TesoCore = (function () {
       var fuera = 0;
       var totalCon = function (x, sines) {
         var como = function (h) { return Object.assign({}, h, { sinPartes: sines[h.id].join(',') }); };
-        return cuotaPersona(ahora, como(x)) + cuotaCargas(ahora, como(x)) + lista.filter(function (h) { return h.cargoDe === x.id; }).reduce(function (s, h) { return s + cuotaPersona(ahora, como(h)); }, 0);
+        return cuotaPersona(ahora, como(x)) + cuotaCargas(ahora, como(x)) + lista.filter(function (h) { return h.cargoDe === x.id; }).reduce(function (s, h) { return s + cuotaPersona(ahora, como(h)) + cuotaCargas(ahora, como(h)); }, 0);
       };
       lista.filter(function (x) { return x.movId; }).forEach(function (x) {
         var grupo = [x].concat(lista.filter(function (h) { return h.cargoDe === x.id; }));
@@ -1556,7 +1556,7 @@ var TesoCore = (function () {
         var cargas = all('Inscripciones').filter(function (h) { return h.actividadId === a.id && h.cargoDe === ins.id; });
         var montoG = p.monto === undefined || p.monto === '' ? cuotaTotalInscripcion(a, ins) : p.monto;
         var nomG = mbG ? mbG.nombre : (ins.nombre || '');
-        var nCargas = cargas.length + (Number(ins.cargasAdultos) || 0) + (Number(ins.cargasNinos) || 0);
+        var nCargas = cargas.reduce(function (s, h) { return s + 1 + (Number(h.cargasAdultos) || 0) + (Number(h.cargasNinos) || 0); }, 0) + (Number(ins.cargasAdultos) || 0) + (Number(ins.cargasNinos) || 0);
         var dg = datosGeneral({ tipo: 'ingreso', fecha: p.fecha, monto: montoG, medio: p.medio || 'Efectivo', categoria: CUOTA_GENERAL, descripcion: 'Cuota ' + a.nombre + (nomG ? ' · ' + nomG : '') + (nCargas ? ' (+' + nCargas + ' a su cargo)' : '') });
         var nowG = env.now();
         var movG = insert('MovimientosGenerales', Object.assign(dg, { id: uid(), archivoId: '', origen: 'cuota', refId: ins.id, actividadId: a.id, creadoPor: user.id, creadoEn: nowG, actualizadoEn: nowG }));
@@ -1605,7 +1605,7 @@ var TesoCore = (function () {
     }
     function cuotaTotalInscripcion(a, ins) {
       return cuotaPersona(a, ins) + cuotaCargas(a, ins) + all('Inscripciones').filter(function (h) { return h.actividadId === a.id && h.cargoDe === ins.id; })
-        .reduce(function (s, h) { return s + cuotaPersona(a, h); }, 0);
+        .reduce(function (s, h) { return s + cuotaPersona(a, h) + cuotaCargas(a, h); }, 0);
     }
     // Inscrito en una actividad de la tesorería general: alguien que no es miembro (solo el nombre), si es niño
     // y a cargo de qué adulto inscrito (su cuota se suma a la de ese adulto)
@@ -1623,8 +1623,8 @@ var TesoCore = (function () {
       if (cargoDe) {
         var adulto = mismos.filter(function (x) { return x.id === cargoDe; })[0];
         if (!adulto) throw TesoError('El adulto elegido no está inscrito en la actividad');
-        // la carga (niño o adulto) queda solo a cargo de un miembro de la iglesia
-        if (!adulto.miembroId) throw TesoError('Solo un miembro de la iglesia puede tener personas a su cargo');
+        // invitados de un inscrito (miembro o no): un grupo con su propia asistencia, cuya cuota paga ese inscrito.
+        // La fila cuenta como una persona y las demás van en cargasAdultos y cargasNinos
         if (actual && adulto.id === actual.id) throw TesoError('Una persona no puede quedar a su propio cargo');
         if (adulto.cargoDe) throw TesoError('Elige a un adulto que no esté a cargo de otra persona');
         if (adulto.movId && !(actual && actual.cargoDe === cargoDe)) throw TesoError('Ese adulto ya pagó su cuota: anula su pago antes de agregarle cargas');
@@ -1652,10 +1652,9 @@ var TesoCore = (function () {
       if (p.cargasAdultos !== undefined || p.cargasNinos !== undefined) {
         cAd = Math.round(Number(p.cargasAdultos) || 0); cNi = Math.round(Number(p.cargasNinos) || 0);
         if (cAd < 0 || cNi < 0 || cAd > 20 || cNi > 20) throw TesoError('Cantidad de cargas inválida (máximo 20)');
-        if ((cAd || cNi) && cargoDe) throw TesoError('Quien está a cargo de otro no puede tener cargas');
+        if (cargoDe && adulto.movId && actual && (cAd !== (Number(actual.cargasAdultos) || 0) || cNi !== (Number(actual.cargasNinos) || 0))) throw TesoError('La cuota ya está pagada: anula el pago antes de cambiar la cantidad de invitados');
         if (actual && actual.movId && (cAd !== (Number(actual.cargasAdultos) || 0) || cNi !== (Number(actual.cargasNinos) || 0))) throw TesoError('Ya pagó su cuota: anula el pago antes de cambiar sus cargas');
       }
-      if ((cAd || cNi) && cargoDe) throw TesoError('Quien está a cargo de otro no puede tener cargas');
       var d = { nino: nino, cargoDe: cargoDe, sinPartes: sinPartes, cargasAdultos: cAd, cargasNinos: cNi, actualizadoEn: now };
       if (!actual || !actual.miembroId) d.nombre = nombre;
       if (actual) return update('Inscripciones', actual.id, d);

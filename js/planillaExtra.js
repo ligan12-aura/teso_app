@@ -3,7 +3,7 @@
 import { C, PESOS, PESOS_OSCURO, FUENTE, fill, abajo, banda, encabezado, MESES_C } from './planilla.js';
 import { esEspecial, diezmanJuntos, montoPara, resumenDiezmos, CATEG_DIEZMO } from './views/diezmos.js';
 import { edad, estadoCivilTexto, aniosInactivo } from './views/miembros.js';
-import { partesDe, asiste, seCobra, cuotaPersona, cuotaTotal, nCargas, textoCargas } from './views/actividadesGeneral.js';
+import { partesDe, asiste, seCobra, cuotaPersona, cuotaTotal, nCargas, textoCargas, esGrupo, textoGrupo } from './views/actividadesGeneral.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const fechaXL = (s) => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
@@ -164,7 +164,7 @@ export function hojaActividades(wb, data, anio) {
       const row = ws.getRow(r++);
       const adulto = x.cargoDe && insId[x.cargoDe];
       const total = cuotaTotal(a, ins, x), dif = x.movId ? total - (Number(x.pagoMonto) || 0) : 0;
-      const vals = [(adulto ? '   ↳ ' : '') + nombre(x), x.nino === 'si' ? 'Sí' : '', adulto ? 'a cargo de ' + nombre(adulto) : nCargas(x) ? '+ ' + textoCargas(x) : '',
+      const vals = [(adulto ? '   ↳ ' : '') + nombre(x), x.nino === 'si' && !(adulto && esGrupo(x)) ? 'Sí' : '', adulto ? (esGrupo(x) ? textoGrupo(x) + ', ' : '') + 'a cargo de ' + nombre(adulto) : nCargas(x) ? '+ ' + textoCargas(x) : '',
         ...(partes.length ? partes.map((pt) => (seCobra(partes, x, pt) ? '✓' : pt.tipo === 'dia' && asiste(x, pt) ? 'aloja' : '')) : [cuotaPersona(a, x)]),
         adulto ? '' : total,
         x.movId ? x.pagoMonto : adulto ? (adulto.movId ? 'pagado con ' : 'lo paga ') + nombre(adulto).split(' ')[0] : total ? 'Pendiente' : 'Sin cuota',
