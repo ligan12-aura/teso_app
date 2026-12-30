@@ -3,7 +3,7 @@ import { call, isDemo } from './api.js';
 
 // ---------------- Formato ----------------
 const nf = new Intl.NumberFormat(CONFIG.LOCALE, { style: 'currency', currency: CONFIG.MONEDA, maximumFractionDigits: 0 });
-export const money = (n) => nf.format(Math.round(Number(n) || 0));
+export const money = (n) => { const v = Math.round(Number(n) || 0); return (v < 0 ? '−' : '') + nf.format(Math.abs(v)); };
 // Convierte lo escrito por el usuario a pesos enteros: "1.500" → 1500, "1500,5" → 1500 (la coma es decimal en Chile)
 export const pesos = (v) => Number(String(v ?? '').split(',')[0].replace(/\D/g, '')) || 0;
 // Da formato de miles mientras se escribe. Con { cero: true } conserva un 0 escrito (p. ej. "0 = gratis"),

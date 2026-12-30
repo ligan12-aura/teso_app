@@ -95,7 +95,7 @@ export function construirPlanilla(ExcelJS, d) {
 
   // ---------- definición de columnas de Movimientos ----------
   const cols = general
-    ? [['fecha', 'Fecha', 12], ['tipo', 'Tipo', 10], ['categoria', 'Categoría', 26], ['grupo', 'Tipo de gasto / ingreso', 26], ['descripcion', 'Descripción', 44], ['medio', 'Medio', 14], ['ingreso', 'Ingreso', 14], ['egreso', 'Egreso', 14], ['saldo', 'Saldo', 15], ['boleta', 'Comprobante', 12], ['observacion', 'Observación', 30], ['id', 'ID (no modificar)', 16]]
+    ? [['fecha', 'Fecha', 12], ['tipo', 'Tipo', 10], ['categoria', 'Categoría', 26], ['grupo', 'Tipo de gasto / ingreso', 26], ['descripcion', 'Descripción', 44], ['medio', 'Medio', 14], ['ingreso', 'Ingreso', 14], ['egreso', 'Egreso', 14], ['saldo', 'Saldo', 15], ['boleta', 'Comprobante', 12], ['observacion', 'Observación', 30], ['actividad', 'Actividad', 24], ['id', 'ID (no modificar)', 16]]
     : [['fecha', 'Fecha', 12], ['tipo', 'Tipo', 10], ['categoria', 'Categoría', 24], ['descripcion', 'Descripción', 44], ['ingreso', 'Ingreso', 14], ['egreso', 'Egreso', 14], ['saldo', 'Saldo', 15], ['boleta', 'Boleta', 10], ['observacion', 'Observación', 36], ['id', 'ID (no modificar)', 16]];
   const L = Object.fromEntries(cols.map(([k], i) => [k, colLetra(i + 1)]));
   const PRIMERA = 5;
@@ -167,8 +167,8 @@ export function construirPlanilla(ExcelJS, d) {
     fila.getCell(5).value = { formula: `C${r}-D${r}` };
     fila.getCell(6).value = { formula: `B${r}+E${r}` };
     fila.getCell(7).value = presMes ? presMes[m - 1] : { formula: 'A$9' };
-    // el saldo en contra de una actividad cerrada (egreso "Actividades") no cuenta en el presupuesto
-    const gastoPres = general ? `(D${r}-SUMIFS(${R('egreso')},${entre(m)},${R('categoria')},"Actividades"))` : `D${r}`;
+    // lo que es de una actividad no cuenta en el presupuesto
+    const gastoPres = general ? `(D${r}-SUMIFS(${R('egreso')},${entre(m)},${R('actividad')},"?*"))` : `D${r}`;
     fila.getCell(8).value = { formula: `IF(G${r}>0,${gastoPres}/G${r},"")` };
     if (general) fila.getCell(9).value = { formula: `IF(G${r}>0,G${r}-${gastoPres},"")` };
     else {
@@ -188,7 +188,7 @@ export function construirPlanilla(ExcelJS, d) {
     fila.getCell(3).font = { name: FUENTE, size: 10.5, color: { argb: C.green } };
     fila.getCell(4).font = { name: FUENTE, size: 10.5, color: { argb: C.rose } };
   }
-  const presTot = general ? `(D25-SUMIFS(${R('egreso')},${R('categoria')},"Actividades"))` : 'D25';
+  const presTot = general ? `(D25-SUMIFS(${R('egreso')},${R('actividad')},"?*"))` : 'D25';
   const tot = res.getRow(25);
   tot.values = ['Total año', { formula: 'B13' }, { formula: 'SUM(C13:C24)' }, { formula: 'SUM(D13:D24)' }, { formula: 'SUM(E13:E24)' }, { formula: 'F24' }, { formula: 'SUM(G13:G24)' }, { formula: `IF(G25>0,${presTot}/G25,"")` }, general ? { formula: `IF(G25>0,G25-${presTot},"")` } : ''];
   tot.height = 24;
@@ -305,6 +305,7 @@ export function construirPlanilla(ExcelJS, d) {
       v('observacion', m.observacion || '');
       v('id', m.id || '');
       if (general) v('medio', m.medio || '');
+      if (general && m.actividad) v('actividad', m.actividad);
     }
     if (general) v('grupo', { formula: `IF(${L.categoria}${rr}="","",IFERROR(INDEX(Categorías!$B$5:$B$400,MATCH(1,INDEX((Categorías!$A$5:$A$400=${L.categoria}${rr})*(Categorías!$C$5:$C$400=${L.tipo}${rr}),0),0)),"Sin clasificar"))`, result: m ? grupoDe(m.tipo, m.categoria) : '' });
     v('saldo', { formula: `IF(AND(${L.ingreso}${rr}="",${L.egreso}${rr}=""),"",${SALDO_INI}+SUM(${L.ingreso}$${PRIMERA}:${L.ingreso}${rr})-SUM(${L.egreso}$${PRIMERA}:${L.egreso}${rr}))` });
@@ -345,13 +346,13 @@ export function construirPlanilla(ExcelJS, d) {
     pt.columns = [{ width: 34 }, { width: 13 }, ...Array.from({ length: 12 }, () => ({ width: 11 })), { width: 14 }, { width: 14 }, { width: 14 }, { width: 9 }, { width: 14 }, { width: 9 }];
     banda(pt, 'A1:T1', `Presupuesto por tipo de gasto · ${anio}`, { size: 16, height: 30 });
     const nota = pt.getCell('A2');
-    nota.value = `Gastado de cada ítem por mes, comparado con su presupuesto mensual. "A la fecha" = presupuesto de ${nMes} mes${nMes === 1 ? '' : 'es'} transcurrido${nMes === 1 ? '' : 's'} del año. Lo gastado se calcula desde la hoja Movimientos.`;
+    nota.value = `Gastado de cada ítem por mes, comparado con su presupuesto mensual. "A la fecha" = presupuesto de ${nMes} mes${nMes === 1 ? '' : 'es'} transcurrido${nMes === 1 ? '' : 's'} del año. Lo gastado se calcula desde la hoja Movimientos, sin lo que es de una actividad.`;
     nota.font = { name: FUENTE, size: 9.5, italic: true, color: { argb: C.grey } };
     encabezado(pt, 4, ['Tipo / ítem', 'Mensual', ...MESES_C, 'Gastado año', 'Presupuesto año', 'Diferencia', '% año', 'Presupuesto a la fecha', '% a la fecha']);
     const ME = `Movimientos!$${L.egreso}$${PRIMERA}:$${L.egreso}$${ULTIMA}`;
     const MC = `Movimientos!$${L.categoria}$${PRIMERA}:$${L.categoria}$${ULTIMA}`;
     const MF = `Movimientos!$${L.fecha}$${PRIMERA}:$${L.fecha}$${ULTIMA}`;
-    const gastoDe = (cat, mi) => movs.filter((m) => m.tipo === 'gasto' && m.categoria === cat && +m.fecha.slice(5, 7) === mi + 1).reduce((a, m) => a + m.monto, 0);
+    const gastoDe = (cat, mi) => movs.filter((m) => m.tipo === 'gasto' && !m.actividad && m.categoria === cat && +m.fecha.slice(5, 7) === mi + 1).reduce((a, m) => a + m.monto, 0);
     const formato = (row, { fuente, relleno, bordeAbajo, oscuro }) => {
       for (let i = 1; i <= 20; i++) {
         const cell = row.getCell(i);
@@ -364,7 +365,7 @@ export function construirPlanilla(ExcelJS, d) {
     let fr = 5;
     const filasTipo = [];
     gruposGasto.forEach(([g, cs]) => {
-      const usadas = cs.filter((c) => pcat[c] || movs.some((m) => m.tipo === 'gasto' && m.categoria === c));
+      const usadas = cs.filter((c) => pcat[c] || movs.some((m) => m.tipo === 'gasto' && !m.actividad && m.categoria === c));
       if (!usadas.length) return;
       const filaTipo = fr++;
       filasTipo.push(filaTipo);
@@ -378,7 +379,7 @@ export function construirPlanilla(ExcelJS, d) {
         let tot = 0;
         MESES_C.forEach((_, mi) => {
           const v = gastoDe(c, mi); tot += v;
-          row.getCell(3 + mi).value = { formula: `SUMIFS(${ME},${MC},${lit},${MF},">="&DATE(${anio},${mi + 1},1),${MF},"<"&DATE(${anio},${mi + 2},1))`, result: v };
+          row.getCell(3 + mi).value = { formula: `SUMIFS(${ME},${MC},${lit},${MF},">="&DATE(${anio},${mi + 1},1),${MF},"<"&DATE(${anio},${mi + 2},1))-SUMIFS(${ME},${MC},${lit},${MF},">="&DATE(${anio},${mi + 1},1),${MF},"<"&DATE(${anio},${mi + 2},1),${R('actividad')},"?*")`, result: v };
         });
         row.getCell(15).value = { formula: `SUM(C${r}:N${r})`, result: tot };
         row.getCell(16).value = { formula: `B${r}*12`, result: (pcat[c] || 0) * 12 };
@@ -513,6 +514,7 @@ export function leerPlanilla(wb) {
       descripcion: texto(get('descripcion')),
       medio: cols.includes('medio') ? texto(get('medio')) : '',
       observacion: texto(get('observacion')),
+      actividad: cols.includes('actividad') ? texto(get('actividad')) : '',
       id: texto(get('id'))
     });
   }

@@ -345,8 +345,8 @@ var TesoCore = (function () {
     // Cada acción que modifica datos deja una fila en la tabla interna "_cambios": quién, cuándo, qué acción
     // y qué cambió (antes -> después). En Supabase esas filas no se cargan en cada consulta (ver teso_cambios).
     var registro = null;
-    var NO_REGISTRAR = { id: 1, salt: 1, hash: 1, sesionDesde: 1, creadoEn: 1, creadoPor: 1, actualizadoEn: 1, actualizadoPor: 1, celularPor: 1, celularEn: 1, celularRevisar: 1 };
-    var CLAVES = ['nombre', 'descripcion', 'tipo', 'categoria', 'monto', 'mes', 'fecha', 'estado', 'miembroId', 'conyugeId', 'ministerioId', 'rol', 'valor'];
+    var NO_REGISTRAR = { id: 1, salt: 1, hash: 1, sesionDesde: 1, creadoEn: 1, creadoPor: 1, actualizadoEn: 1, actualizadoPor: 1, celularPor: 1, celularEn: 1, celularRevisar: 1, movId: 1 };
+    var CLAVES = ['nombre', 'descripcion', 'tipo', 'categoria', 'monto', 'mes', 'fecha', 'estado', 'miembroId', 'conyugeId', 'ministerioId', 'actividadId', 'rol', 'valor'];
     var MAX_DETALLE = 40, MAX_IDS = 3000;
     // Asistencia, visitas y discipulados: solo los ven quienes tienen acceso a Asistencia (no el tesorero)
     var TABLAS_ASISTENCIA = { Asistencias: 1, AsistenciasMinisterios: 1, Visitas: 1, GruposHogar: 1, PersonasHogar: 1, AsistenciasHogar: 1 };
@@ -379,6 +379,7 @@ var TesoCore = (function () {
       }
       if (k === 'cargoDe' && v) { var ad = find('Inscripciones', v); v = ad ? ad.nombre || nombreDe('Miembros', ad.miembroId) || v : v; }
       if ((k === 'miembroId' || k === 'conyugeId' || k === 'miembroId2') && v) v = nombreDe('Miembros', v) || v;
+      else if (k === 'actividadId' && v) v = nombreDe('Actividades', v) || 'una actividad eliminada';
       else if (k === 'ministerioId' && v) v = nombreDe('Ministerios', v) || v;
       else if (k === 'ministerioIds' && v) v = String(v).split(',').map(function (x) { x = x.trim(); return nombreDe('Ministerios', x) || x; }).filter(Boolean).join(', ');
       else if (k === 'grupoId' && v) v = nombreDe('GruposHogar', v) || v;
@@ -1369,6 +1370,12 @@ var TesoCore = (function () {
       var nombre = String(p.nombre || '').replace(/\s+/g, ' ').trim();
       if (!nombre) throw TesoError('Escribe el nombre de la actividad');
       if (nombre.length > 80) throw TesoError('El nombre es demasiado largo');
+      // cerrada: solo se corrigen el nombre y la descripción (lo que cambia cuotas exige reabrirla)
+      if (actual && general && actual.estado === 'cerrada') {
+        var res = resultadoDeActividad(actual.id);
+        if (res && nombre !== actual.nombre) update('MovimientosGenerales', res.id, { descripcion: textoResultado(res.tipo, nombre), actualizadoEn: env.now() });
+        return update('Actividades', actual.id, { nombre: nombre, descripcion: String(p.descripcion || '').trim().slice(0, 300), actualizadoEn: env.now() });
+      }
       if (!isDate(p.fecha) || p.fecha < '2000-01-01') throw TesoError('Fecha de la actividad inválida');
       // hasta dos años hacia adelante (evita fechas como el año 9999)
       var tope = (Number(env.today().slice(0, 4)) + 2) + env.today().slice(4);
@@ -1487,8 +1494,9 @@ var TesoCore = (function () {
     }
     function exigirCuentasAbiertas(aid) {
       var a = aid ? find('Actividades', aid) : null;
-      if (a && a.estado === 'cerrada') throw TesoError('La actividad está cerrada: reábrela para cambiar sus pagos o gastos.');
+      if (a && a.estado === 'cerrada') throw TesoError('La actividad está cerrada: reábrela para cambiar sus inscritos, cuotas, pagos o gastos.');
     }
+    function textoResultado(tipo, nombre) { return (tipo === 'gasto' ? 'Saldo en contra de ' : 'Saldo a favor de ') + nombre; }
     function cerrarActividad(user, p) {
       var a = actividadDe(user, p.id);
       if (a.ministerioId) throw TesoError('Solo en las actividades de la tesorería general');
@@ -1498,11 +1506,14 @@ var TesoCore = (function () {
       if (fecha > env.today()) throw TesoError('La fecha no puede ser futura');
       var movs = all('MovimientosGenerales').filter(function (x) { return x.actividadId === a.id; });
       if (movs.some(function (x) { return x.fecha > fecha; })) throw TesoError('Hay pagos o gastos posteriores a esa fecha: elige una fecha igual o posterior al último');
-      var neto = movs.reduce(function (s, x) { return s + (x.tipo === 'ingreso' ? 1 : -1) * (Number(x.monto) || 0); }, 0);
+      // lo anterior a la fecha del saldo inicial ya está incluido en ese saldo: no se vuelve a sumar a la caja
+      var desde = config().fechaSaldoInicial || '';
+      if (desde && fecha < desde) throw TesoError('Elige una fecha desde el ' + desde.split('-').reverse().join('-') + ', que es la del saldo inicial de la caja');
+      var neto = movs.filter(function (x) { return !desde || x.fecha >= desde; }).reduce(function (s, x) { return s + (x.tipo === 'ingreso' ? 1 : -1) * (Number(x.monto) || 0); }, 0);
       var now = env.now(), tipo = neto < 0 ? 'gasto' : 'ingreso';
       if (neto) insert('MovimientosGenerales', {
         id: uid(), fecha: fecha, mes: fecha.slice(0, 7), tipo: tipo, categoria: CUOTA_GENERAL, grupo: grupoDe(tipo, CUOTA_GENERAL),
-        descripcion: (neto < 0 ? 'Saldo en contra de ' : 'Saldo a favor de ') + a.nombre, monto: Math.abs(neto), medio: '', archivoId: '', ministerioId: '',
+        descripcion: textoResultado(tipo, a.nombre), monto: Math.abs(neto), medio: '', archivoId: '', ministerioId: '',
         origen: 'actividad', refId: a.id, actividadId: a.id, creadoPor: user.id, creadoEn: now, actualizadoEn: now
       });
       update('Actividades', a.id, { estado: 'cerrada', actualizadoEn: now });
@@ -1520,6 +1531,7 @@ var TesoCore = (function () {
     function deleteActividad(user, p) {
       var a = actividadDe(user, p.id);
       var movs = all(a.ministerioId ? 'MovimientosMinisterios' : 'MovimientosGenerales').filter(function (x) { return x.actividadId === a.id; });
+      if (movs.length && !a.ministerioId && a.estado === 'cerrada') throw TesoError('La actividad está cerrada y tiene pagos o gastos: reábrela, anula los pagos y elimina los gastos antes de borrarla.');
       if (movs.length) throw TesoError('La actividad tiene pagos o gastos registrados. Anula los pagos y elimina los gastos antes de borrarla.');
       all('Inscripciones').forEach(function (x) { if (x.actividadId === a.id) remove('Inscripciones', x.id); });
       remove('Actividades', a.id);
@@ -1552,6 +1564,7 @@ var TesoCore = (function () {
     }
     // Actividad de la tesorería general: los confirmados son miembros de la iglesia
     function setConfirmadosGeneral(a, p) {
+      exigirCuentasAbiertas(a.id);
       var ids = {};
       (p.miembroIds || []).forEach(function (id) { ids[String(id)] = 1; });
       Object.keys(ids).forEach(function (id) { if (!find('Miembros', id)) throw TesoError('Hay un miembro que ya no está en el registro'); });
@@ -1590,19 +1603,27 @@ var TesoCore = (function () {
       var ins = find('Inscripciones', p.inscripcionId);
       if (!ins) throw TesoError('Inscripción no encontrada');
       var a = actividadDe(user, ins.actividadId);
-      if (ins.movId) throw TesoError('Ya tiene su cuota pagada. Si hubo un error, anula el pago y regístralo de nuevo.');
+      var pagadoAntes = Number(ins.pagoMonto) || 0;
+      // pago en partes (solo tesorería general): lo que falta entra como otro ingreso de la misma inscripción
+      var resto = !a.ministerioId && !!ins.movId && toBool(p.resto);
+      if (ins.movId && !resto) throw TesoError('Ya tiene su cuota pagada. Si hubo un error, anula el pago y regístralo de nuevo.');
       if (!a.ministerioId) {
         exigirCuentasAbiertas(a.id);
+        // el responsable ya no existe (dato antiguo): paga su propia cuota
+        if (ins.cargoDe && !find('Inscripciones', ins.cargoDe)) ins = update('Inscripciones', ins.id, { cargoDe: '' });
         if (ins.cargoDe) throw TesoError('Esta persona está a cargo de un adulto: su cuota se paga junto con la de ese adulto.');
         var mbG = find('Miembros', ins.miembroId);
         var cargas = all('Inscripciones').filter(function (h) { return h.actividadId === a.id && h.cargoDe === ins.id; });
-        var montoG = p.monto === undefined || p.monto === '' ? cuotaTotalInscripcion(a, ins) : p.monto;
+        var falta = cuotaTotalInscripcion(a, ins) - (resto ? pagadoAntes : 0);
+        if (resto && falta <= 0) throw TesoError('Ya pagó toda su cuota');
+        if (resto && Math.round(Number(p.monto) || 0) > falta) throw TesoError('Le falta pagar ' + pesos(falta) + ': el monto no puede ser mayor');
+        var montoG = p.monto === undefined || p.monto === '' ? falta : p.monto;
         var nomG = mbG ? mbG.nombre : (ins.nombre || '');
         var nCargas = cargas.reduce(function (s, h) { return s + 1 + (Number(h.cargasAdultos) || 0) + (Number(h.cargasNinos) || 0); }, 0) + (Number(ins.cargasAdultos) || 0) + (Number(ins.cargasNinos) || 0);
-        var dg = datosGeneral({ tipo: 'ingreso', fecha: p.fecha, monto: montoG, medio: p.medio || 'Efectivo', categoria: CUOTA_GENERAL, descripcion: 'Cuota ' + a.nombre + (nomG ? ' · ' + nomG : '') + (nCargas ? ' (+' + nCargas + ' a su cargo)' : '') });
+        var dg = datosGeneral({ tipo: 'ingreso', fecha: p.fecha, monto: montoG, medio: p.medio || 'Efectivo', categoria: CUOTA_GENERAL, descripcion: (resto ? 'Resto de la cuota ' : 'Cuota ') + a.nombre + (nomG ? ' · ' + nomG : '') + (nCargas ? ' (+' + nCargas + ' a su cargo)' : '') });
         var nowG = env.now();
         var movG = insert('MovimientosGenerales', Object.assign(dg, { id: uid(), archivoId: '', origen: 'cuota', refId: ins.id, actividadId: a.id, creadoPor: user.id, creadoEn: nowG, actualizadoEn: nowG }));
-        return update('Inscripciones', ins.id, { pagoMonto: dg.monto, fechaPago: dg.fecha, movId: movG.id, actualizadoEn: nowG });
+        return update('Inscripciones', ins.id, { pagoMonto: dg.monto + (resto ? pagadoAntes : 0), fechaPago: dg.fecha, movId: resto ? ins.movId : movG.id, actualizadoEn: nowG });
       }
       var it = find('Integrantes', ins.integranteId);
       var nombre = it ? nombreIntegrante(it) : '';
@@ -1654,6 +1675,7 @@ var TesoCore = (function () {
     function saveInscripcionGeneral(user, p) {
       var a = actividadDe(user, p.actividadId);
       if (a.ministerioId) throw TesoError('Solo en las actividades de la tesorería general');
+      exigirCuentasAbiertas(a.id);
       var actual = p.id ? find('Inscripciones', p.id) : null;
       if (p.id && (!actual || actual.actividadId !== a.id)) throw TesoError('Inscripción no encontrada');
       var nombre = String(p.nombre || '').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -1661,6 +1683,8 @@ var TesoCore = (function () {
       if (actual && !actual.miembroId && !nombre) throw TesoError('Escribe el nombre');
       var nino = toBool(p.nino) || p.nino === 'si' ? 'si' : '';
       var cargoDe = String(p.cargoDe || '');
+      // el responsable ya no existe (dato antiguo): queda pagando su propia cuota
+      if (cargoDe && actual && actual.cargoDe === cargoDe && !find('Inscripciones', cargoDe)) cargoDe = '';
       var mismos = all('Inscripciones').filter(function (x) { return x.actividadId === a.id; });
       if (cargoDe) {
         var adulto = mismos.filter(function (x) { return x.id === cargoDe; })[0];
@@ -1707,6 +1731,7 @@ var TesoCore = (function () {
       if (!ins) throw TesoError('Inscripción no encontrada');
       var a = actividadDe(user, ins.actividadId);
       if (a.ministerioId) throw TesoError('Solo en las actividades de la tesorería general');
+      exigirCuentasAbiertas(a.id);
       if (ins.movId) throw TesoError('Ya pagó su cuota: anula el pago antes de quitarlo');
       var adulto = ins.cargoDe ? find('Inscripciones', ins.cargoDe) : null;
       if (adulto && adulto.movId) throw TesoError('El adulto que lo tiene a cargo ya pagó: anula ese pago antes de quitarlo');
@@ -1721,7 +1746,8 @@ var TesoCore = (function () {
       if (!ins.movId) throw TesoError('Esta inscripción no tiene un pago registrado');
       if (!a.ministerioId) {
         exigirCuentasAbiertas(a.id);
-        if (find('MovimientosGenerales', ins.movId)) remove('MovimientosGenerales', ins.movId);
+        // todos sus pagos, si pagó en partes
+        all('MovimientosGenerales').filter(function (x) { return x.id === ins.movId || (x.origen === 'cuota' && x.refId === ins.id); }).forEach(function (x) { remove('MovimientosGenerales', x.id); });
         return update('Inscripciones', ins.id, { pagoMonto: 0, fechaPago: '', movId: '', actualizadoEn: env.now() });
       }
       var mov = find('MovimientosMinisterios', ins.movId);
@@ -1954,6 +1980,7 @@ var TesoCore = (function () {
       // Un culto con diezmos por hermano: sigue siendo un ingreso de la misma categoría
       // y no puede quedar por debajo de lo identificado; si cambia la fecha, los diezmos la siguen
       var vinculados = diezmosDeMov(mov.id);
+      if (d.actividadId && (vinculados.length || CAT_DIEZMOS.indexOf(d.categoria) >= 0)) throw TesoError('Los diezmos son de la caja de la iglesia: no se pueden pasar a una actividad.');
       if (vinculados.length) {
         var identificado = vinculados.reduce(function (a, x) { return a + (Number(x.monto) || 0); }, 0);
         if (d.tipo !== 'ingreso' || d.categoria !== mov.categoria) {
@@ -2344,12 +2371,27 @@ var TesoCore = (function () {
           update(t, x.id, cambio);
         });
       });
+      // Las dos fichas estaban en la misma actividad: queda una inscripción y la otra le deja sus invitados y cargas.
+      // Si la que queda ya pagó (o está a cargo de otro), no se le suma nada: esas personas pagan su propia cuota
+      var fundir = function (fuera, queda1, nombreF) {
+        var recibe = !queda1.movId && !queda1.cargoDe;
+        all('Inscripciones').forEach(function (h) { if (h.cargoDe === fuera.id && h.id !== queda1.id) update('Inscripciones', h.id, { cargoDe: recibe ? queda1.id : '', actualizadoEn: now }); });
+        if (queda1.cargoDe === fuera.id) update('Inscripciones', queda1.id, { cargoDe: '', actualizadoEn: now });
+        var ad = Number(fuera.cargasAdultos) || 0, ni = Number(fuera.cargasNinos) || 0;
+        if (recibe && (ad || ni)) {
+          // es la misma persona anotada dos veces: se conserva la cantidad mayor, no la suma
+          update('Inscripciones', queda1.id, { cargasAdultos: Math.max(ad, Number(queda1.cargasAdultos) || 0), cargasNinos: Math.max(ni, Number(queda1.cargasNinos) || 0), actualizadoEn: now });
+        } else if (ad > (Number(queda1.cargasAdultos) || 0) || ni > (Number(queda1.cargasNinos) || 0)) {
+          return update('Inscripciones', fuera.id, { miembroId: '', nombre: ('Cargas de ' + nombreF).slice(0, 80), cargoDe: '', nino: ad ? '' : 'si', cargasAdultos: ad ? ad - 1 : 0, cargasNinos: ad ? ni : ni - 1, actualizadoEn: now });
+        }
+        remove('Inscripciones', fuera.id);
+      };
       all('Inscripciones').forEach(function (x) {
         if (x.miembroId !== sale.id) return;
         var dup = all('Inscripciones').filter(function (y) { return y.actividadId === x.actividadId && y.miembroId === queda.id; })[0];
         if (!dup) update('Inscripciones', x.id, { miembroId: queda.id, actualizadoEn: now });
-        else if (!x.movId) remove('Inscripciones', x.id);
-        else if (!dup.movId) { remove('Inscripciones', dup.id); update('Inscripciones', x.id, { miembroId: queda.id, actualizadoEn: now }); }
+        else if (!x.movId) fundir(x, dup, queda.nombre);
+        else if (!dup.movId) { fundir(dup, x, queda.nombre); update('Inscripciones', x.id, { miembroId: queda.id, actualizadoEn: now }); }
         else update('Inscripciones', x.id, { miembroId: queda.id, actualizadoEn: now });
       });
       // cónyuge
@@ -2424,7 +2466,11 @@ var TesoCore = (function () {
       if (conCultos.length && !integEnl) throw TesoError('Tiene asistencias registradas: márcalo como inactivo en vez de eliminarlo.');
       var insMb = all('Inscripciones').filter(function (x) { return x.miembroId === mb.id; });
       if (insMb.some(function (x) { return x.movId; })) throw TesoError('Tiene cuotas pagadas en actividades de la tesorería: márcalo como inactivo en vez de eliminarlo.');
-      insMb.forEach(function (x) { remove('Inscripciones', x.id); });
+      // sus invitados quedan inscritos y pagan su propia cuota
+      insMb.forEach(function (x) {
+        all('Inscripciones').forEach(function (h) { if (h.cargoDe === x.id) update('Inscripciones', h.id, { cargoDe: '', actualizadoEn: env.now() }); });
+        remove('Inscripciones', x.id);
+      });
       if (mb.conyugeId) { var c = find('Miembros', mb.conyugeId); if (c && c.conyugeId === mb.id) update('Miembros', c.id, { conyugeId: '' }); }
       if (conCultos.length) reemplazarPresente(conCultos, 'm:' + mb.id, 'i:' + integEnl.id);
       // Los integrantes de ministerios enlazados a esta ficha quedan como no miembros con sus datos

@@ -39,6 +39,8 @@ export const grupoDe = (tipo, cat) => TesoCore.grupoDe(tipo, cat);
 // Cada actividad de la tesorería general lleva sus propias cuentas: sus movimientos quedan en data.movActividades y salen
 // de data.movGenerales (caja, libro, presupuesto e informes). Al cerrarla, el servidor deja en la caja un solo movimiento
 // con el resultado (origen "actividad"). Las que se cerraron antes de existir esto (sin ese movimiento) siguen en la caja.
+// lo que pasa a la caja: sin lo anterior a la fecha del saldo inicial, que ya está en ese saldo (igual en cerrarActividad)
+export const netoParaCaja = (data, movs) => split(movs.filter((m) => !data.config?.fechaSaldoInicial || m.fecha >= data.config.fechaSaldoInicial)).neto;
 export function separarActividades(data) {
   if (!data.movGenerales || !data.actividades) return data;
   const acts = data.actividades.filter((a) => !a.ministerioId);
@@ -46,14 +48,14 @@ export function separarActividades(data) {
   const esDeActividad = (m) => m.actividadId && m.origen !== 'actividad' && ids.has(m.actividadId);
   const movActividades = data.movGenerales.filter(esDeActividad);
   const conResultado = new Set(data.movGenerales.filter((m) => m.origen === 'actividad').map((m) => m.refId));
-  const aparte = new Set(acts.filter((a) => a.estado !== 'cerrada' || conResultado.has(a.id) || !split(movActividades.filter((m) => m.actividadId === a.id)).neto).map((a) => a.id));
+  const aparte = new Set(acts.filter((a) => a.estado !== 'cerrada' || conResultado.has(a.id) || !netoParaCaja(data, movActividades.filter((m) => m.actividadId === a.id))).map((a) => a.id));
   return { ...data, movActividades, movGenerales: data.movGenerales.filter((m) => !esDeActividad(m) || !aparte.has(m.actividadId)) };
 }
 // lo que llevan las actividades abiertas (entradas menos salidas), que todavía no pasa a la caja
 export function actividadesAbiertas(data) {
   const abiertas = (data.actividades || []).filter((a) => !a.ministerioId && a.estado !== 'cerrada' && (data.movActividades || []).some((m) => m.actividadId === a.id));
   const ids = new Set(abiertas.map((a) => a.id));
-  return { abiertas, neto: split((data.movActividades || []).filter((m) => ids.has(m.actividadId))).neto };
+  return { abiertas, neto: netoParaCaja(data, (data.movActividades || []).filter((m) => ids.has(m.actividadId))) };
 }
 // gastos que cuentan en el presupuesto: los de las actividades no
 export const cuentaEnPresupuesto = (m) => m.tipo === 'gasto' && !m.actividadId;
@@ -103,7 +105,7 @@ export function presupuestoGeneral(data, mes, excluirId = '') {
 }
 export const totalItems = (data) => data.ministerios.filter((m) => m.activo).reduce((a, m) => a + m.itemMensual, 0);
 export function gastoGeneralPromedio(data, meses) {
-  return Math.round(meses.reduce((a, mm) => a + data.movGenerales.reduce((b, x) => (x.mes === mm && x.tipo === 'gasto' ? b + x.monto : b), 0), 0) / (meses.length || 1));
+  return Math.round(meses.reduce((a, mm) => a + data.movGenerales.reduce((b, x) => (x.mes === mm && cuentaEnPresupuesto(x) ? b + x.monto : b), 0), 0) / (meses.length || 1));
 }
 
 export function resumenMinisterio(data, mid, mes) {

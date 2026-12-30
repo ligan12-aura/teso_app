@@ -309,7 +309,7 @@ function pintar(prev, ctx) {
   const anteriorAlSaldo = !empalma && saldoActual && cfg.fechaSaldoInicial && `${ultimoMes.mes}-01` < cfg.fechaSaldoInicial;
   // Movimientos que ya existen en esos meses y no vienen del libro (posibles duplicados)
   const mesesLibro = new Set(meses.map((m) => m.mes));
-  const enMeses = data.movGenerales.filter((m) => mesesLibro.has(m.mes) && m.origen !== 'importado' && m.origen !== 'transferencia');
+  const enMeses = [...data.movGenerales, ...(data.movActividades || [])].filter((m) => mesesLibro.has(m.mes) && m.origen !== 'importado' && m.origen !== 'transferencia');
   const mesesConDatos = [...new Set(enMeses.map((m) => mesLargo(m.mes)))].join(', ');
   prev.innerHTML = `
   <article class="card">
@@ -409,10 +409,12 @@ function pintarPlanilla(prev, ctx) {
   const m = general ? null : minis.find((x) => x.id === destino);
   const existentes = new Set();
   (general ? [...data.movGenerales, ...(data.movActividades || [])] : data.movMinisterios.filter((x) => x.ministerioId === destino)).forEach((x) => { existentes.add(x.id); if (x.refId) existentes.add(x.refId); });
+  // resultado de una actividad que ya está en la app: pasa a la caja al cerrarla, no se importa
+  const nomActs = new Set((data.actividades || []).filter((a) => !a.ministerioId).map((a) => a.nombre));
   const filas = p.movimientos.map((x) => {
     const refId = x.id ? `planilla:${x.id}` : `planilla:${p.anio}:${hash([x.fecha, x.tipo, x.monto, x.descripcion, x.fila].join('|'))}`;
     const error = x.error || (!x.fecha ? 'sin fecha' : !x.categoria ? 'sin categoría' : '');
-    return { ...x, refId, idOriginal: x.id, error, yaImportado: existentes.has(refId) || (x.id && existentes.has(x.id)) };
+    return { ...x, refId, idOriginal: x.id, error, yaImportado: existentes.has(refId) || (x.id && existentes.has(x.id)) || (general && x.observacion === 'Resultado de una actividad' && nomActs.has(x.actividad)) };
   });
   const validas = filas.filter((f) => !f.error);
   const nuevas = validas.filter((f) => !f.yaImportado);

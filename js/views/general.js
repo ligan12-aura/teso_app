@@ -85,13 +85,14 @@ export function avisoActividades(data) {
   const { abiertas, neto } = actividadesAbiertas(data);
   if (!abiertas.length) return '';
   const una = abiertas.length === 1;
-  return `<a class="alert-strip" href="#/general/${una ? `actividad/${abiertas[0].id}` : 'actividades'}">${icon('calendar')} <span>${una ? `La actividad <strong>${esc(abiertas[0].nombre)}</strong> lleva` : `<strong>${abiertas.length} actividades abiertas</strong> llevan`} <strong>${neto < 0 ? '−' : '+'}${money(Math.abs(neto))}</strong>, aparte del saldo de caja. Pasa a la caja al cerrarla${una ? '' : 's'}.</span>${icon('chevR')}</a>`;
+  return `<a class="alert-strip" href="#/general/${una ? `actividad/${abiertas[0].id}` : 'actividades'}">${icon('calendar')} <span>${una ? `La actividad <strong>${esc(abiertas[0].nombre)}</strong> lleva` : `<strong>${abiertas.length} actividades abiertas</strong> llevan`} <strong>${neto > 0 ? '+' : ''}${money(neto)}</strong>, aparte del saldo de caja. Pasa a la caja al cerrarla${una ? '' : 's'}.</span>${icon('chevR')}</a>`;
 }
 
 export function render(root, ctx) {
   // Tesorería → Actividades (y el detalle de una actividad)
   if (['actividades', 'actividad'].includes(ctx.params?.[0])) return renderActividades(root, ctx);
   const { data, mes } = ctx;
+  const actCerrada = new Set(actividadesGenerales(data).filter((a) => a.estado === 'cerrada').map((a) => a.id));
   const actNom = Object.fromEntries(actividadesGenerales(data).map((a) => [a.id, a.nombre]));
   const anio = mes.slice(0, 4);
   const enPeriodo = (m) => (filtros.periodo === 'mes' ? m.mes === mes : m.mes.startsWith(anio));
@@ -187,7 +188,7 @@ export function render(root, ctx) {
             <td class="num hide-sm muted">${saldoTras.has(m.id) ? money(saldoTras.get(m.id)) : ''}</td>
             <td class="row-actions">
               ${m.archivoId ? `<button class="icon-btn sm" data-ver="${m.id}" title="Ver comprobante">${icon('receipt', 16)}</button>` : ''}
-              ${m.origen === 'protemplo' ? `<a class="icon-btn sm ghost" href="#/protemplo" title="Aporte de un hermano comprometido: se corrige en Pro templo">${icon('lock', 15)}</a>` : m.origen === 'aporte' ? `<button class="icon-btn sm danger" data-anular-aporte="${m.id}" title="Anular transferencia al ministerio">${icon('trash', 16)}</button>` : !['transferencia', 'diezmo', 'cuota', 'actividad'].includes(m.origen) ? `<button class="icon-btn sm" data-edit="${m.id}" title="Editar">${icon('edit', 16)}</button><button class="icon-btn sm danger" data-del="${m.id}" title="Eliminar">${icon('trash', 16)}</button>` : `<span class="icon-btn sm ghost" title="${m.origen === 'diezmo' ? 'Diezmo por hermano: se corrige en el apartado Diezmos' : m.origen === 'actividad' ? 'Resultado de una actividad cerrada: se cambia reabriendo la actividad' : m.origen === 'cuota' ? 'Cuota de una actividad: se anula desde la actividad' : 'Transferencia de ítem: se anula desde el detalle del ministerio'}">${icon('lock', 15)}</span>`}
+              ${m.origen === 'protemplo' ? `<a class="icon-btn sm ghost" href="#/protemplo" title="Aporte de un hermano comprometido: se corrige en Pro templo">${icon('lock', 15)}</a>` : m.origen !== 'actividad' && actCerrada.has(m.actividadId) ? `<a class="icon-btn sm ghost" href="#/general/actividad/${m.actividadId}" title="Es de una actividad cerrada: para cambiarlo, reabre la actividad">${icon('lock', 15)}</a>` : m.origen === 'aporte' ? `<button class="icon-btn sm danger" data-anular-aporte="${m.id}" title="Anular transferencia al ministerio">${icon('trash', 16)}</button>` : !['transferencia', 'diezmo', 'cuota', 'actividad'].includes(m.origen) ? `<button class="icon-btn sm" data-edit="${m.id}" title="Editar">${icon('edit', 16)}</button><button class="icon-btn sm danger" data-del="${m.id}" title="Eliminar">${icon('trash', 16)}</button>` : `<span class="icon-btn sm ghost" title="${m.origen === 'diezmo' ? 'Diezmo por hermano: se corrige en el apartado Diezmos' : m.origen === 'actividad' ? 'Resultado de una actividad cerrada: se cambia reabriendo la actividad' : m.origen === 'cuota' ? 'Cuota de una actividad: se anula desde la actividad' : 'Transferencia de ítem: se anula desde el detalle del ministerio'}">${icon('lock', 15)}</span>`}
             </td>
           </tr>`).join('')}
         </tbody>

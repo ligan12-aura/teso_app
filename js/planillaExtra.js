@@ -193,7 +193,7 @@ export function hojaActividades(wb, data, anio) {
       encabezado(ws, r++, ['Entradas y salidas', '', 'Categoría', 'Fecha', 'Monto'], { height: 22 });
       const filas = [...(cuotas.length ? [[`Cuotas pagadas (${cuotas.length})`, '', 'Actividades', '', suma(cuotas)]] : []),
         ...movs.filter((x) => x.origen !== 'cuota').map((x) => [x.descripcion || x.categoria, '', x.categoria, x.fecha.split('-').reverse().join('-'), suma([x])]),
-        [a.estado === 'cerrada' ? 'Resultado (pasó a la caja)' : 'Resultado hasta ahora (aún no pasa a la caja)', '', '', '', suma(movs)]];
+        [a.estado === 'cerrada' ? (data.movGenerales.some((x) => x.origen === 'actividad' && x.refId === a.id) ? 'Resultado (pasó a la caja)' : data.movGenerales.some((x) => x.actividadId === a.id) ? 'Resultado (su detalle está en la caja)' : 'Resultado') : 'Resultado hasta ahora (aún no pasa a la caja)', '', '', '', suma(movs)]];
       filas.forEach((v, k) => {
         const row = ws.getRow(r++), ultima = k === filas.length - 1;
         row.values = v;

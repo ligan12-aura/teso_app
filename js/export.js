@@ -1,5 +1,6 @@
 // Descarga una copia .xlsx con toda la información (usa SheetJS bajo demanda)
 import { toast } from './ui.js';
+import { partesDe, cuotaPersona, nCargas, textoCargas, esGrupo, textoGrupo } from './views/actividadesGeneral.js';
 import { serieGeneral, resumenMinisterio, porGrupo, grupoDe } from './calc.js';
 
 const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
@@ -109,17 +110,21 @@ export async function exportarExcel(data) {
       const ing = movs.filter((x) => x.tipo === 'ingreso').reduce((s, x) => s + x.monto, 0);
       const gas = movs.filter((x) => x.tipo === 'gasto').reduce((s, x) => s + x.monto, 0);
       const ins = (data.inscripciones || []).filter((x) => x.actividadId === a.id);
-      return { Ministerio: a.ministerioId ? min[a.ministerioId] || '' : 'Tesorería general', Actividad: a.nombre, Fecha: a.fecha, Cuota: a.cuota, Confirmados: ins.length, Pagaron: ins.filter((x) => x.movId).length, Entradas: ing, Salidas: gas, Resultado: ing - gas, Estado: a.estado };
+      return { Ministerio: a.ministerioId ? min[a.ministerioId] || '' : 'Tesorería general', Actividad: a.nombre, Fecha: a.fecha, Cuota: a.ministerioId ? a.cuota : cuotaPersona(a, {}), Confirmados: ins.length, Pagaron: ins.filter((x) => x.movId).length, Entradas: ing, Salidas: gas, Resultado: ing - gas, Estado: a.estado };
     }), [14, 28, 11, 10, 12, 10, 12, 12, 12, 10]);
+    const enCaja = new Set(data.movGenerales.map((m) => m.id));
     if (data.movActividades?.length) add('Cuentas de actividades', [...data.movActividades].sort(byFecha).map((m) => ({
       Actividad: data.actividades.find((a) => a.id === m.actividadId)?.nombre || '', Fecha: m.fecha, Tipo: m.tipo, Categoría: m.categoria, Descripción: m.descripcion, Medio: m.medio,
-      Ingreso: m.tipo === 'ingreso' ? m.monto : '', Gasto: m.tipo === 'gasto' ? m.monto : '', Comprobante: m.archivoId ? 'Sí' : '', 'Registrado por': usr[m.creadoPor] || ''
-    })), [28, 11, 8, 22, 40, 13, 12, 12, 12, 18]);
+      Ingreso: m.tipo === 'ingreso' ? m.monto : '', Gasto: m.tipo === 'gasto' ? m.monto : '', 'También en Tesorería general': enCaja.has(m.id) ? 'Sí' : 'No', Comprobante: m.archivoId ? 'Sí' : '', 'Registrado por': usr[m.creadoPor] || ''
+    })), [28, 11, 8, 22, 40, 13, 12, 12, 14, 12, 18]);
+    const insPorId = Object.fromEntries((data.inscripciones || []).map((x) => [x.id, x]));
+    const nomIns = (x) => integ[x.integranteId]?.nombre || (data.miembros || []).find((m) => m.id === x.miembroId)?.nombre || x.nombre || '';
     add('Inscripciones', (data.inscripciones || []).map((x) => {
       const a = data.actividades.find((y) => y.id === x.actividadId);
-      const nombreMb = (data.miembros || []).find((m) => m.id === x.miembroId)?.nombre;
-      return { Actividad: a?.nombre || '', Inscrito: integ[x.integranteId]?.nombre || nombreMb || '', Pagó: x.movId ? 'Sí' : 'No', Monto: x.pagoMonto || '', 'Fecha de pago': x.fechaPago };
-    }), [28, 30, 8, 12, 14]);
+      const resp = x.cargoDe && insPorId[x.cargoDe];
+      const sin = String(x.sinPartes || '').split(',');
+      return { Actividad: a?.nombre || '', Inscrito: nomIns(x), Personas: 1 + nCargas(x), Cargas: resp && esGrupo(x) ? textoGrupo(x) : textoCargas(x), 'A cargo de': resp ? nomIns(resp) : '', 'No va a': a ? partesDe(a).filter((pt) => sin.includes(pt.id)).map((pt) => pt.nombre).join(', ') : '', Pagó: x.movId ? 'Sí' : resp?.movId ? 'Con su responsable' : 'No', Monto: x.pagoMonto || '', 'Fecha de pago': x.fechaPago };
+    }), [28, 30, 10, 20, 28, 40, 18, 12, 14]);
   }
 
   XLSX.writeFile(wb, `Administracion_ElRedentor_${data.hoy}.xlsx`);

@@ -32,7 +32,7 @@ const CAMPOS = {
   celular: 'Celular', email: 'Correo', email2: 'Correo alternativo', activo: 'Activo', archivoId: 'Comprobante', habilitadoDiezmo: 'Habilitado para diezmar', habilitadoDesde: 'Habilitado desde',
   fechaIngreso: 'Fecha de ingreso', fechaBaja: 'Fecha de baja', itemMensual: 'Ítem mensual', presupuestoMensual: 'Presupuesto', presentes: 'Presentes', cuota: 'Cuota',
   comentarioLider: 'Comentario del líder', comentarioTesorero: 'Comentario del tesorero', pagoMonto: 'Pago', fechaPago: 'Fecha de pago', ministerioIds: 'Ministerios', grupoId: 'Discipulado',
-  compromisoId: 'Compromiso', desde: 'Desde', hasta: 'Hasta', movGeneralId: 'Ingreso en la caja', refId: 'Referencia', origen: 'Origen',
+  compromisoId: 'Compromiso', desde: 'Desde', hasta: 'Hasta', movGeneralId: 'Ingreso en la caja', actividadId: 'Actividad', refId: 'Referencia', origen: 'Origen',
   fechaFin: 'Fecha de término', partes: 'Partes', sinPartes: 'No va a', nino: 'Niño', cargoDe: 'A cargo de', cargasAdultos: 'Adultos a su cargo', cargasNinos: 'Niños a su cargo', ninosDistinta: 'Otra cuota para niños', cuotaNinos: 'Cuota de niños'
 };
 const OP = { crear: 'Creó', editar: 'Editó', borrar: 'Eliminó' };
@@ -51,6 +51,7 @@ function valor(k, v) {
   // registros antiguos: traían los datos internos de las partes
   if (k === 'partes' && String(v).startsWith('[')) return 'lista de partes';
   if (k === 'sinPartes') v = String(v).replace(/(noche|dia|desayuno|almuerzo|cena)-\d{4}-(\d{2})-(\d{2})/g, (t, tipo, m, d) => `${tipo === 'dia' ? 'Por el día' : cap(tipo)} ${d}-${m}`).replace(/,(?! )/g, ', ');
+  if (k === 'actividadId' && /^[0-9a-f]{14}$/.test(v)) return 'una actividad';
   if (k === 'presentes') return `${String(v).split(',').filter(Boolean).length} presentes`;
   if (k === 'archivoId') return v ? 'adjunto' : 'sin adjunto';
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return esc(fecha(v));
@@ -65,7 +66,7 @@ function detalleHtml(c) {
   const resto = (c.n || 0) - (c.detalle || []).length;
   return `<ul class="hc-det">${(c.detalle || []).map((d) => `
     <li><b>${OP[d.op] || d.op}</b> ${esc(etiquetaTexto(d.etiqueta))}
-      ${d.campos && d.campos.length ? `<ul>${d.campos.map(([k, a, b]) => `<li><span class="muted">${esc(nombreCampo(k))}:</span> ${d.op === 'editar' ? `${valor(k, a)} → <b>${valor(k, b)}</b>` : valor(k, d.op === 'crear' ? b : a)}</li>`).join('')}</ul>` : ''}
+      ${d.campos && d.campos.some(([k]) => k !== 'movId') ? `<ul>${d.campos.filter(([k]) => k !== 'movId').map(([k, a, b]) => `<li><span class="muted">${esc(nombreCampo(k))}:</span> ${d.op === 'editar' ? `${valor(k, a)} → <b>${valor(k, b)}</b>` : valor(k, d.op === 'crear' ? b : a)}</li>`).join('')}</ul>` : ''}
     </li>`).join('')}</ul>${resto > 0 ? `<p class="muted small">… y ${resto} cambio${resto === 1 ? '' : 's'} más en la misma acción.</p>` : ''}`;
 }
 

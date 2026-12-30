@@ -89,11 +89,12 @@ export async function descargarPlanillaGeneral(data) {
   let wb;
   if (secciones.includes('tesoreria')) {
     const desde = data.config.fechaSaldoInicial || '';
+    const nomAct = Object.fromEntries((data.actividades || []).map((a) => [a.id, a.nombre]));
     const movs = data.movGenerales
       .filter((m) => m.fecha.startsWith(String(anio)) && (!desde || m.fecha >= desde))
       .map((m) => ({
         id: m.id, fecha: m.fecha, tipo: m.tipo, categoria: m.categoria, descripcion: m.descripcion, monto: m.monto, medio: m.medio,
-        boleta: !!m.archivoId, observacion: m.origen === 'transferencia' ? 'Transferencia de ítem' : m.origen === 'diezmo' ? 'Diezmo registrado por hermano' : m.origen === 'importado' ? 'Importado del historial' : ''
+        boleta: !!m.archivoId, actividad: m.actividadId ? nomAct[m.actividadId] || 'Actividad' : '', observacion: m.origen === 'actividad' ? 'Resultado de una actividad' : m.origen === 'transferencia' ? 'Transferencia de ítem' : m.origen === 'diezmo' ? 'Diezmo registrado por hermano' : m.origen === 'importado' ? 'Importado del historial' : ''
       }));
     wb = construirPlanilla(ExcelJS, {
       ambito: 'general', titulo: 'Tesorería general', iglesia: data.config.nombreIglesia, anio, generado: generadoAhora(),

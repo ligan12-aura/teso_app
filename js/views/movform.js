@@ -18,6 +18,9 @@ export function abrirFormMovimiento(opts) {
   // actividades de la tesorería general abiertas (o la del movimiento que se edita)
   const actsGen = esGeneral ? (data.actividades || []).filter((a) => !a.ministerioId && (a.estado !== 'cerrada' || a.id === mov?.actividadId)).sort((a, b) => b.fecha.localeCompare(a.fecha)) : [];
 
+  // un ingreso de diezmos (o un culto con detalle por hermano) no puede ser de una actividad
+  const esDiezmos = !!mov && (['Diezmos', 'Diezmos especiales'].includes(mov.categoria) || (data.diezmos || []).some((x) => x.movGeneralId === mov.id));
+
   const opt = (c, sel) => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`;
   // q: texto del buscador (filtra por categoría o por su tipo, sin tildes ni mayúsculas)
   const catOptions = (tipo, sel, q = '') => {
@@ -48,7 +51,7 @@ export function abrirFormMovimiento(opts) {
       <select name="categoria">${catOptions(tipo0, mov?.categoria)}</select></label>
     <div class="pres-hint" data-pres hidden></div>
     <label class="field" data-otra hidden><span>Nombre de la categoría</span><input name="categoriaOtra" maxlength="40"></label>
-    ${esGeneral && !opts.extra?.actividadId && actsGen.length ? `<label class="field"><span>Actividad <small class="muted">(opcional)</small></span><select name="actividadId"><option value="">— Ninguna —</option>${actsGen.map((a) => `<option value="${a.id}" ${a.id === mov?.actividadId ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select><small class="hint">Si es un gasto o ingreso de una actividad de la iglesia, queda en las cuentas de la actividad: no cuenta en el presupuesto ni en la caja hasta que la cierres.</small></label>` : ''}
+    ${esGeneral && !opts.extra?.actividadId && !esDiezmos && actsGen.length ? `<label class="field"><span>Actividad <small class="muted">(opcional)</small></span><select name="actividadId"><option value="">— Ninguna —</option>${actsGen.map((a) => `<option value="${a.id}" ${a.id === mov?.actividadId ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select><small class="hint">Si es un gasto o ingreso de una actividad de la iglesia, queda en las cuentas de la actividad: no cuenta en el presupuesto ni en la caja hasta que la cierres.</small></label>` : ''}
     ${esGeneral ? `<label class="field"><span>Medio</span><select name="medio">${data.medios.map((m) => `<option ${m === (mov?.medio || 'Efectivo') ? 'selected' : ''}>${m}</option>`).join('')}</select></label>` : ''}
     <label class="field"><span>Descripción</span><input name="descripcion" maxlength="300" placeholder="${esGeneral ? 'Ej: Culto dominical, cuenta de luz…' : 'Ej: Colación ensayo, materiales…'}" value="${esc(mov?.descripcion || '')}"></label>
     <div class="field">
