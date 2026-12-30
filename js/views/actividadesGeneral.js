@@ -142,7 +142,7 @@ function cerrarActividad(ctx, a, r) {
   });
 }
 async function reabrirActividad(ctx, a, resCaja, r) {
-  const txt = resCaja ? `Se quitará de la caja su resultado de <b>${money(resCaja.monto)}</b> del ${fecha(resCaja.fecha)}, y volverá a pasar cuando la cierres.` : r.movs.some((x) => ctx.data.movGenerales.some((y) => y.id === x.id)) ? 'Sus pagos y gastos están en la caja en las fechas en que se hicieron. Al reabrirla salen de la caja, así que <b>cambian los saldos de esos meses</b>, y al cerrarla entra un solo movimiento con el resultado.' : 'Podrás cambiar sus inscritos, pagos y gastos.';
+  const txt = resCaja ? `Se quitará de la caja su resultado de <b class="monto">${money(resCaja.tipo === 'gasto' ? -resCaja.monto : resCaja.monto)}</b> del ${fecha(resCaja.fecha)}, y volverá a pasar cuando la cierres.` : r.movs.some((x) => ctx.data.movGenerales.some((y) => y.id === x.id)) ? 'Sus pagos y gastos están en la caja en las fechas en que se hicieron. Al reabrirla salen de la caja, así que <b>cambian los saldos de esos meses</b>, y al cerrarla entra un solo movimiento con el resultado.' : 'Podrás cambiar sus inscritos, pagos y gastos.';
   if (!(await confirmar(`¿Reabrir <b>${esc(a.nombre)}</b>? ${txt}`, { boton: 'Reabrir' }))) return;
   try { await call('reabrirActividad', { id: a.id }); toast('Actividad reabierta'); await ctx.refresh(); } catch (e) { toast(e.message, 'err'); }
 }
@@ -369,7 +369,7 @@ function renderActividad(root, ctx, aid) {
   ${cerrada ? `<div class="note">${icon('lock', 16)}<span>Esta actividad está cerrada. Para cambiar inscritos, asistencia, cuotas, pagos o gastos, usa <b>Reabrir</b>.</span></div>` : ''}
   <section class="kpis kpis-4">
     <article class="kpi"><span class="kpi-label">${icon('users', 15)} Personas que van</span><strong class="kpi-value">${personasTot.total}</strong><span class="kpi-sub">${r.ins.length ? `${personasTot.adultos} adulto${personasTot.adultos === 1 ? '' : 's'}${personasTot.ninos ? ` · ${personasTot.ninos} niño${personasTot.ninos === 1 ? '' : 's'}` : ''} · ${titulares} inscrito${titulares === 1 ? '' : 's'}${personasTot.total > titulares ? ` y ${personasTot.total - titulares} a su cargo` : ''}` : 'aún no hay inscritos'}</span></article>
-    <article class="kpi"><span class="kpi-label">${icon('checkCircle', 15)} Cuotas pagadas</span><strong class="kpi-value">${r.pagados} <small class="kpi-pct">de ${r.conCuota} persona${r.conCuota === 1 ? '' : 's'}</small></strong><span class="kpi-sub">recaudado ${money(r.cuotas)}${r.porCobrar ? ` · falta <b>${money(r.porCobrar)}</b>` : ''}</span></article>
+    <article class="kpi"><span class="kpi-label">${icon('checkCircle', 15)} Cuotas pagadas</span><strong class="kpi-value">${r.pagados} <small class="kpi-pct">de ${r.conCuota} persona${r.conCuota === 1 ? '' : 's'}</small></strong><span class="kpi-sub">recaudado ${money(r.cuotas)}${r.porCobrar ? ` · <span class="monto">falta <b>${money(r.porCobrar)}</b></span>` : ''}</span></article>
     <article class="kpi"><span class="kpi-label"><i class="dot" style="background:var(--rose)"></i> Gastos</span><strong class="kpi-value">${money(r.gastos)}</strong><span class="kpi-sub">${r.otrosIngresos ? `otros ingresos ${money(r.otrosIngresos)}` : 'asociados a la actividad'}</span></article>
     <article class="kpi kpi-dark"><span class="kpi-label">Resultado de la actividad</span><strong class="kpi-value">${money(r.resultado)}</strong><span class="kpi-sub">${resCaja ? `${resCaja.monto !== Math.abs(r.resultado) ? `${money(resCaja.monto)} ` : ''}${resCaja.tipo === 'gasto' ? 'salió de' : 'entró a'} la caja el ${fecha(resCaja.fecha)}` : cerrada ? 'entradas menos salidas' : 'pasa a la caja al cerrar la actividad'}</span></article>
   </section>
@@ -391,7 +391,7 @@ function renderActividad(root, ctx, aid) {
         const sub = adulto ? `${esGrupo(x) ? `${esc(textoGrupo(x))} · ${money(cuotaPersona(a, x) + cuotaCargas(a, x))} · ` : ''}a cargo de ${esc(nombreIns(adulto))}` : conCargas ? `con ${esc(conCargas)} a su cargo · cuota total ${money(total)}` : (m?.celular ? esc(m.celular) : '');
         const pago = adulto
           ? `<div class="ins-pago">${adulto.movId ? `<span class="badge st-ok">${icon('check', 13)} Pagado con ${esc(nombreIns(adulto).split(' ')[0])}</span>` : `<span class="badge st-open">Lo paga ${esc(nombreIns(adulto).split(' ')[0])}</span>`}</div>`
-          : x.movId ? `<div class="ins-pago"><span class="badge st-ok">${icon('check', 13)} Pagó ${money(x.pagoMonto)}</span>${total > (Number(x.pagoMonto) || 0) ? `<span class="badge st-obs" title="Lo pagado es menos que su cuota actual">Falta ${money(total - x.pagoMonto)}</span><button class="btn btn-soft-green btn-sm" data-resto="${x.id}">${icon('down', 15)} Registrar el resto</button>` : total < (Number(x.pagoMonto) || 0) ? `<span class="badge st-open" title="Lo pagado es más que su cuota actual">Pagó ${money(x.pagoMonto - total)} de más</span>` : ''}<small class="muted">${fecha(x.fechaPago)}</small><button class="link-btn" data-anular="${x.id}">Anular</button></div>`
+          : x.movId ? `<div class="ins-pago"><div class="ins-est"><span class="badge st-ok" title="Último pago: ${fecha(x.fechaPago)}">${icon('check', 13)} Pagó ${money(x.pagoMonto)}</span>${total > (Number(x.pagoMonto) || 0) ? `<span class="badge st-obs" title="Lo pagado es menos que su cuota actual">Falta ${money(total - x.pagoMonto)}</span>` : total < (Number(x.pagoMonto) || 0) ? `<span class="badge st-open" title="Lo pagado es más que su cuota actual">Pagó ${money(x.pagoMonto - total)} de más</span>` : ''}<small class="muted">${fecha(x.fechaPago)}</small></div><div class="ins-acc">${total > (Number(x.pagoMonto) || 0) ? `<button class="btn btn-soft-green btn-sm" data-resto="${x.id}">${icon('down', 15)} Registrar el resto</button>` : ''}<button class="link-btn" data-anular="${x.id}" aria-label="Anular el pago de ${esc(nombreIns(x))}">Anular</button></div></div>`
           : !total ? `<div class="ins-pago"><span class="badge st-open">Sin cuota</span></div>`
           : `<div class="ins-pago"><span class="badge st-obs">Pendiente · ${money(total)}</span><button class="btn btn-soft-green btn-sm" data-pagar="${x.id}">${icon('down', 15)} Registrar pago</button></div>`;
         return `<li class="${adulto ? 'ins-carga' : ''}${partesAct.length ? ' ins-toca' : ''}" data-ins="${x.id}" data-nombre="${esc(sinTildes(nombreIns(x) + (adulto ? ' ' + nombreIns(adulto) : '')))}">
@@ -432,7 +432,7 @@ function renderActividad(root, ctx, aid) {
     root.querySelectorAll('[data-mov], [data-pagar], [data-resto], [data-anular], [data-edit], [data-del], [data-invitar], [data-confirmar], [data-nomiembro], [data-editar-ins], [data-quitar-ins]').forEach((b) => b.remove());
     root.querySelectorAll('[data-asiste]').forEach((c) => { c.disabled = true; });
     root.querySelectorAll('.ins-toca').forEach((li) => li.classList.remove('ins-toca'));
-    root.querySelectorAll('[data-asistencia]').forEach((b) => { const s = document.createElement('small'); s.className = 'muted'; s.innerHTML = b.innerHTML; b.replaceWith(s); });
+    root.querySelectorAll('[data-asistencia]').forEach((b) => { const s = document.createElement('small'); s.className = 'muted ins-asis'; s.innerHTML = b.innerHTML; b.replaceWith(s); });
   }
   root.querySelector('[data-cierre]').addEventListener('click', () => (cerrada ? reabrirActividad(ctx, a, resCaja, r) : cerrarActividad(ctx, a, r)));
   root.querySelector('[data-editar]').addEventListener('click', () => editarActividad(ctx, a));
@@ -808,7 +808,7 @@ function tablaPartes(a, r, ins, nombreIns) {
   if (!partes.length) return '';
   const porId = Object.fromEntries(r.ins.map((x) => [x.id, x]));
   const bloqueado = (x) => !!(x.movId || (x.cargoDe && porId[x.cargoDe]?.movId));
-  const corto = (pt) => pt.nombre.replace(/^(Desayuno|Almuerzo|Cena|Noche|Por el día) /, (m, t) => ({ 'Por el día': 'Día', Desayuno: 'Des.', Almuerzo: 'Alm.', Cena: 'Cena', Noche: 'Noche' }[t] + ' '));
+  const corto = (pt) => pt.nombre.replace(/^(Desayuno|Almuerzo|Cena|Noche|Por el día) /, (m, t) => ({ 'Por el día': 'Día', Desayuno: 'Des.', Almuerzo: 'Alm.', Cena: 'Cena', Noche: 'Noche' }[t] + ' ')).replace(/ (\d+)$/, '\u00a0$1');
   return `<article class="card">
     <header class="card-head"><div><h3>Asistencia por partes</h3><p class="muted">Marca a qué partes va cada persona: su cuota se calcula sola.${partes.some((pt) => pt.tipo === 'dia') ? ' Al quitarle las noches a alguien se le cobra por el día; desmarca los días que no vaya.' : ''} No se puede cambiar a quien ya pagó (anula el pago primero).</p></div></header>
     ${ins.length ? `<div class="pick-tools"><div class="search">${icon('search', 16)}<input type="search" placeholder="Buscar inscrito…" value="${esc(q)}" data-buscar-partes aria-label="Buscar inscrito"></div></div>

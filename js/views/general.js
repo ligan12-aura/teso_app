@@ -85,7 +85,7 @@ export function avisoActividades(data) {
   const { abiertas, neto } = actividadesAbiertas(data);
   if (!abiertas.length) return '';
   const una = abiertas.length === 1;
-  return `<a class="alert-strip" href="#/general/${una ? `actividad/${abiertas[0].id}` : 'actividades'}">${icon('calendar')} <span>${una ? `La actividad <strong>${esc(abiertas[0].nombre)}</strong> lleva` : `<strong>${abiertas.length} actividades abiertas</strong> llevan`} <strong>${neto > 0 ? '+' : ''}${money(neto)}</strong>, aparte del saldo de caja. Pasa a la caja al cerrarla${una ? '' : 's'}.</span>${icon('chevR')}</a>`;
+  return `<a class="alert-strip" href="#/general/${una ? `actividad/${abiertas[0].id}` : 'actividades'}">${icon('calendar')} <span>${una ? `La actividad <strong>${esc(abiertas[0].nombre)}</strong> lleva` : `<strong>${abiertas.length} actividades abiertas</strong> llevan`} <strong class="monto">${neto > 0 ? '+' : ''}${money(neto)}</strong>, aparte del saldo de caja. Pasa a la caja al cerrarla${una ? '' : 's'}.</span>${icon('chevR')}</a>`;
 }
 
 export function render(root, ctx) {
@@ -123,7 +123,7 @@ export function render(root, ctx) {
   }
 
   // enlaces de un movimiento (ministerio o actividad): en el celular van bajo la categoría
-  const etiquetas = (m) => `${m.origen === 'transferencia' && minName[m.ministerioId] ? ` <a class="tag" href="#/ministerio/${m.ministerioId}">${esc(minName[m.ministerioId].icono)} Ítem</a>` : ''}${m.origen === 'aporte' && minName[m.ministerioId] ? ` <a class="tag" href="#/ministerio/${m.ministerioId}">${esc(minName[m.ministerioId].icono)} ${esc(minName[m.ministerioId].nombre)}</a>` : ''}${m.actividadId && actNom[m.actividadId] ? ` <a class="tag" href="#/general/actividad/${m.actividadId}">${icon('calendar', 12)} ${esc(actNom[m.actividadId])}</a>` : ''}`;
+  const etiquetas = (m) => `${m.origen === 'transferencia' && minName[m.ministerioId] ? ` <a class="tag" href="#/ministerio/${m.ministerioId}">${esc(minName[m.ministerioId].icono)} Ítem</a>` : ''}${m.origen === 'aporte' && minName[m.ministerioId] ? ` <a class="tag" href="#/ministerio/${m.ministerioId}">${esc(minName[m.ministerioId].icono)} ${esc(minName[m.ministerioId].nombre)}</a>` : ''}${m.actividadId && actNom[m.actividadId] ? ` <a class="tag" href="#/general/actividad/${m.actividadId}">${icon('calendar', 12)} ${m.origen === 'actividad' ? 'Ver actividad' : esc(actNom[m.actividadId])}</a>` : ''}`;
   root.innerHTML = `
   <section class="page-head">
     <div><span class="eyebrow">Iglesia</span><h1>Tesorería general</h1></div>

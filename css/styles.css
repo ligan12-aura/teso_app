@@ -191,7 +191,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .icon-btn.light { color: rgba(255, 255, 255, .8); }
 .icon-btn.light:hover { background: rgba(255, 255, 255, .12); color: #fff; }
 .icon-btn.danger:hover { background: var(--rose-soft); color: var(--rose); }
-.icon-btn.ghost { color: var(--faint); cursor: default; }
+.icon-btn.ghost { color: var(--muted); cursor: default; }
 .icon-btn.ghost:hover { background: none; }
 .link-btn { background: none; border: 0; padding: 0; color: var(--blue-ink); font-weight: 600; font-size: 13px; display: inline-flex; gap: 5px; align-items: center; }
 .link-btn:hover { text-decoration: underline; }
@@ -780,7 +780,8 @@ input, select, textarea { font: inherit; color: inherit; }
   .login-art h1 { font-size: 30px; }
   .login-verse, .login-points { display: none; }
   .login-art-inner { gap: 14px; align-items: flex-start; }
-  #toasts { left: 16px; right: 16px; top: auto; bottom: calc(84px + env(safe-area-inset-bottom)); }
+  /* arriba, sobre la barra: abajo tapaba la cuota y los botones de la ventana que se abre a continuación */
+  #toasts { left: 16px; right: 16px; top: calc(10px + env(safe-area-inset-top)); }
   .toast { max-width: none; }
   .modal-wrap { place-items: end center; padding: 0; }
   .modal { width: 100%; border-radius: 22px 22px 0 0; max-height: 92vh; }
@@ -1425,3 +1426,55 @@ body.is-login .guia-btn { display: none; }
   .dg-ficha { padding: 10px 0; margin: -10px 0; }
   a.link[href^="tel:"] { display: inline-block; padding: 10px 6px; margin: -10px -6px; }
 }
+
+/* ---------- Revisión de diseño 2026-12-30 (cuentas de las actividades) ---------- */
+/* un monto nunca se corta entre el signo y el número */
+.monto { white-space: nowrap; }
+a.icon-btn.ghost { cursor: pointer; }
+.head-actions:empty { display: none; }
+/* avisos seguidos: se leen como un grupo */
+.alert-strip + .alert-strip { margin-top: -10px; }
+a.alert-strip { transition: transform 140ms var(--ease-out); }
+a.alert-strip:active { transform: scale(.99); }
+.alert-strip > .ico { flex: none; }
+/* tarjetas de actividades: el resultado queda a la misma altura en toda la fila */
+.act-card .act-res { margin-top: auto; }
+/* ventana de cierre: el título ya separa, sin una segunda línea */
+.modal-body > .act-tot { border-top: 0; padding-top: 0; margin-top: 0; }
+/* pago de un confirmado: arriba lo pagado y lo que falta, abajo las acciones */
+.ins-est, .ins-acc { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px 8px; }
+.ins-acc { gap: 6px 14px; }
+.ins-acc:empty { display: none; }
+/* todas las filas llegan al borde del bloque, se puedan tocar o no (actividad cerrada o de un día) */
+.ins-scroll li { margin: 0 -10px; padding-left: 10px; padding-right: 10px; }
+.ins-scroll li.ins-carga { padding-left: 28px; }
+.ins-list small.ins-asis { min-height: 0; margin-top: 2px; }
+/* guía: los botones de ejemplo van a la altura del texto */
+.hp-btn { min-height: 22px; vertical-align: middle; }
+.ins-pago:has(.ins-acc .btn) { flex-direction: column; align-items: flex-end; gap: 6px; }
+/* entradas y salidas: la descripción larga se lee en dos líneas en vez de cortarse en la primera */
+.act-dos .ml-main strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+/* asistencia por partes: un nombre largo no se lleva media tabla y caben más partes */
+.act-grid-partes th { white-space: normal; }
+.act-grid-partes th:first-child, .act-grid-partes td:first-child { white-space: normal; min-width: 210px; max-width: 260px; }
+@media (max-width: 600px) {
+  .act-grid-partes th:first-child, .act-grid-partes td:first-child { min-width: 128px; max-width: 150px; }
+  /* en el celular: lo pagado y lo que falta en una línea; el botón, la fecha y «Anular» en la siguiente */
+  .ins-est, .ins-acc { display: contents; }
+  .ins-pago:has(.ins-acc .btn) { flex-direction: row; align-items: center; gap: 8px; }
+  .ins-acc .btn { order: 1; }
+  .ins-est small { order: 2; white-space: nowrap; }
+  .ins-acc .link-btn { order: 3; margin-left: auto; padding: 0 4px; }
+  /* elegir miembros: buscador a todo el ancho y las cargas siempre bajo el nombre */
+  .modal .pick-tools { gap: 2px 20px; }
+  .modal .pick-tools .search { flex: 1 1 100%; }
+  .pick-list .pick-cargas:not([hidden]) { flex: 1 1 100%; padding-left: 30px; margin-top: -8px; }
+  .libro-table .tag { margin-left: 0; }
+  .ins-list small.ins-asis { min-height: 0; }
+}
+@media (max-width: 520px) {
+  /* actividad abierta: Cerrar ocupa la primera fila; Editar y Eliminar comparten la segunda */
+  .head-actions:has(> [data-cierre].btn-primary) { display: grid; grid-template-columns: 1fr 1fr; }
+  .head-actions > [data-cierre].btn-primary { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { a.alert-strip:active { transform: none; } }

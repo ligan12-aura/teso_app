@@ -14,7 +14,7 @@ export function formatoPesos(input, { cero = false } = {}) {
   f();
 }
 export function moneyShort(n) {
-  const v = Math.abs(n), s = n < 0 ? '-' : '';
+  const v = Math.abs(n), s = n < 0 ? '−' : '';
   if (v >= 1e6) return `${s}$${(v / 1e6).toLocaleString(CONFIG.LOCALE, { maximumFractionDigits: 1 })}M`;
   if (v >= 1e3) return `${s}$${Math.round(v / 1e3).toLocaleString(CONFIG.LOCALE)}k`;
   return `${s}$${Math.round(v)}`;
