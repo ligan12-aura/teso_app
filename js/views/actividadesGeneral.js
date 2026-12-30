@@ -529,13 +529,13 @@ function editarInscrito(ctx, a, r, x, nombreIns) {
     body: `
       ${noMiembro ? `<label class="field"><span>Nombre</span><input name="nombre" maxlength="80" required placeholder="Nombre y apellido" value="${esc(x?.nombre || '')}"></label>` : ''}
       <label class="check"><input type="checkbox" name="nino" ${x?.nino === 'si' ? 'checked' : ''}> Es niño <small class="muted">(${precioNino})</small></label>
-      ${x && x.miembroId && !x.cargoDe ? `<h4 class="act-sub">Cargas</h4>
-        <p class="muted small">Personas que vienen con este hermano y cuya cuota paga él (hijos, cónyuge…). No hace falta escribir sus nombres.</p>
+      ${!x?.cargoDe ? `<h4 class="act-sub">Cargas</h4>
+        <p class="muted small">Personas que vienen con ${noMiembro ? 'esta persona y cuya cuota paga ella (familia, invitados…)' : 'este hermano y cuya cuota paga él (hijos, cónyuge…)'}. No hace falta escribir sus nombres.</p>
         <div class="form-row">
-          <label class="field"><span>Adultos a su cargo</span><input type="number" name="cargasAdultos" min="0" max="20" value="${Number(x.cargasAdultos) || 0}"></label>
-          <label class="field"><span>Niños a su cargo</span><input type="number" name="cargasNinos" min="0" max="20" value="${Number(x.cargasNinos) || 0}"></label>
+          <label class="field"><span>Adultos a su cargo</span><input type="number" name="cargasAdultos" min="0" max="20" value="${Number(x?.cargasAdultos) || 0}"></label>
+          <label class="field"><span>Niños a su cargo</span><input type="number" name="cargasNinos" min="0" max="20" value="${Number(x?.cargasNinos) || 0}"></label>
         </div>
-        <p class="act-total" data-total-carga></p>` : noMiembro ? '<p class="muted small">Solo un miembro de la iglesia puede tener cargas.</p>' : ''}
+        <p class="act-total" data-total-carga></p>` : ''}
       ${adultoAntiguo ? `<p class="muted small">Está a cargo de ${esc(nombreIns(adultoAntiguo))}. <label class="check"><input type="checkbox" name="soltarCargo"> Que pague su propia cuota</label></p>` : ''}
       ${x && !x.miembroId ? `<div class="pt-borrar"><button type="button" class="btn btn-ghost btn-sm danger" data-quitar-ins>${icon('trash', 15)} Quitar de la actividad</button></div>` : ''}`,
     submitLabel: x ? 'Guardar' : 'Agregar',
@@ -543,14 +543,14 @@ function editarInscrito(ctx, a, r, x, nombreIns) {
       const tot = f.querySelector('[data-total-carga]');
       const calc = () => {
         if (!tot) return;
-        const y = { ...x, nino: f.nino.checked ? 'si' : '', cargasAdultos: +f.cargasAdultos.value || 0, cargasNinos: +f.cargasNinos.value || 0 };
+        const y = { ...x, id: x?.id || 'nuevo', nino: f.nino.checked ? 'si' : '', cargasAdultos: +f.cargasAdultos.value || 0, cargasNinos: +f.cargasNinos.value || 0 };
         tot.innerHTML = nCargas(y) ? `Cuota total que paga: <b>${money(cuotaTotal(a, r.ins, y))}</b>` : '';
       };
       ['cargasAdultos', 'cargasNinos', 'nino'].forEach((n) => f[n]?.addEventListener('input', calc));
       f.nino.addEventListener('change', calc);
       calc();
       f.querySelector('[data-quitar-ins]')?.addEventListener('click', async () => {
-        if (!(await confirmar(`¿Quitar a <b>${esc(nombreIns(x))}</b> de la actividad?`, { boton: 'Quitar', danger: true }))) return;
+        if (!(await confirmar(`¿Quitar a <b>${esc(nombreIns(x))}</b> de la actividad${nCargas(x) ? ` junto con ${nCargas(x) === 1 ? 'su carga' : `sus ${nCargas(x)} cargas`}` : ''}?`, { boton: 'Quitar', danger: true }))) return;
         try { await call('deleteInscripcionGeneral', { id: x.id }); toast('Quitado de la actividad'); f.closest('.modal-wrap')?.querySelector('[data-close]')?.click(); await ctx.refresh(); } catch (e) { toast(e.message, 'err'); }
       });
     },

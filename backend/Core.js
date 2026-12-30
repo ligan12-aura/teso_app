@@ -1647,12 +1647,11 @@ var TesoCore = (function () {
         }
       }
       var now = env.now();
-      // cargas sin nombre: solo un miembro de la iglesia puede tenerlas
+      // cargas sin nombre: las puede tener cualquier inscrito, sea o no miembro de la iglesia
       var cAd = actual ? Number(actual.cargasAdultos) || 0 : 0, cNi = actual ? Number(actual.cargasNinos) || 0 : 0;
       if (p.cargasAdultos !== undefined || p.cargasNinos !== undefined) {
         cAd = Math.round(Number(p.cargasAdultos) || 0); cNi = Math.round(Number(p.cargasNinos) || 0);
         if (cAd < 0 || cNi < 0 || cAd > 20 || cNi > 20) throw TesoError('Cantidad de cargas inválida (máximo 20)');
-        if ((cAd || cNi) && !(actual && actual.miembroId)) throw TesoError('Solo un miembro de la iglesia puede tener cargas');
         if ((cAd || cNi) && cargoDe) throw TesoError('Quien está a cargo de otro no puede tener cargas');
         if (actual && actual.movId && (cAd !== (Number(actual.cargasAdultos) || 0) || cNi !== (Number(actual.cargasNinos) || 0))) throw TesoError('Ya pagó su cuota: anula el pago antes de cambiar sus cargas');
       }
