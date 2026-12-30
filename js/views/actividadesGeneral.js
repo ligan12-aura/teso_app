@@ -704,7 +704,7 @@ async function editarInscrito(ctx, a, r, x, nombreIns) {
 }
 
 // Recién agregados a una actividad por partes: pide de inmediato a qué partes va cada uno, uno tras otro.
-// Ya están guardados y van a todo; al cerrar la ventana, los que faltan quedan así
+// Ya están guardados y van a todo: "Va a todo" sigue con el próximo; al cerrar la ventana, los que faltan quedan así
 async function pedirAsistencia(ctx, actividadId, ids) {
   const a = ctx.data.actividades.find((y) => y.id === actividadId);
   if (!a || !partesDe(a).length || !ids.length) return;
@@ -742,6 +742,7 @@ function asistenciaInscrito(ctx, a, r, x, nombreIns, nuevo = null) {
   const sin = new Set(String(x.sinPartes || '').split(',').filter(Boolean));
   const dias = [...new Set(partes.map((pt) => pt.fecha || ''))].sort((p, q) => (p || '9').localeCompare(q || '9'));
   const corto = (pt) => { const t = pt.fecha && TIPOS_PARTE.find(([k]) => k === pt.tipo); return t ? (pt.tipo === 'dia' ? 'Por el día, sin alojar' : t[2]) : pt.nombre; };
+  let vaATodo = false; // botón "Va a todo": vale solo para quien está en pantalla (cerrar con la X termina la ronda)
   return modal({
     title: `Asistencia · ${esc(nombreIns(x))}`,
     body: `
@@ -754,7 +755,11 @@ function asistenciaInscrito(ctx, a, r, x, nombreIns, nuevo = null) {
     submitLabel: faltan.length ? 'Guardar y seguir' : 'Guardar',
     hideFooter: pagado,
     onOpen(f) {
-      if (nuevo) f.querySelector('.modal-foot [data-close]').textContent = faltan.length || esGrupo(x) ? 'Van a todo' : 'Va a todo';
+      if (nuevo) {
+        const b = f.querySelector('.modal-foot [data-close]');
+        b.textContent = esGrupo(x) ? 'Van a todo' : 'Va a todo';
+        b.addEventListener('click', () => { vaATodo = true; }, true);
+      }
       f.todos?.addEventListener('change', () => { f.querySelector('[type=submit]').textContent = f.todos.checked ? 'Guardar para todos' : 'Guardar y seguir'; });
       const pintar = () => {
         const y = { ...x, sinPartes: [...sin].join(',') };
@@ -788,7 +793,7 @@ function asistenciaInscrito(ctx, a, r, x, nombreIns, nuevo = null) {
       await ctx.refresh();
       document.querySelector(`[data-asistencia="${x.id}"]`)?.focus({ preventScroll: true });
     }
-  });
+  }).then((res) => res || (vaATodo ? { cambio: false, todos: false } : res));
 }
 
 // Tabla de asistencia de una actividad de varios días: una fila por inscrito y una columna por parte,
