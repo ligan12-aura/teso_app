@@ -409,14 +409,19 @@ function renderActividad(root, ctx, aid) {
       filas.forEach((tr) => { tr.hidden = !!q && !coincide(tr.dataset.nombre, q); });
       root.querySelector('[data-sin-resultados]').hidden = !q || filas.some((tr) => !tr.hidden);
     };
-    buscarP.addEventListener('input', filtrar);
+    const tablaP = root.querySelector('.partes-scroll');
+    buscarP.addEventListener('input', () => { filtrar(); tablaP.scrollTop = 0; });
     if (buscarP.value) filtrar();
+    if (posPartes.id === a.id) { tablaP.scrollTop = posPartes.top; tablaP.scrollLeft = posPartes.left; }
+    tablaP.addEventListener('scroll', () => { posPartes = { id: a.id, top: tablaP.scrollTop, left: tablaP.scrollLeft }; }, { passive: true });
   }
   root.querySelectorAll('[data-asiste]').forEach((c) => c.addEventListener('change', async () => {
     const x = r.ins.find((y) => y.id === c.dataset.asiste);
     const sin = new Set(String(x.sinPartes || '').split(',').filter(Boolean));
     if (c.checked) sin.delete(c.dataset.parte); else sin.add(c.dataset.parte);
     c.disabled = true;
+    const t = c.closest('.partes-scroll');
+    posPartes = { id: a.id, top: t.scrollTop, left: t.scrollLeft };
     try {
       await call('saveInscripcionGeneral', { actividadId: a.id, id: x.id, nombre: x.miembroId ? '' : x.nombre, nino: x.nino === 'si', cargoDe: x.cargoDe || '', sinPartes: [...sin] });
       await ctx.refresh();
@@ -455,11 +460,12 @@ function renderActividad(root, ctx, aid) {
   }));
 }
 
-function elegirConfirmados(ctx, a, r) {
+async function elegirConfirmados(ctx, a, r) {
+  let nuevos = [];
   const ya = new Map(r.ins.map((x) => [x.miembroId, x]));
   const lista = ctx.data.miembros.filter((m) => activoHoy(m, ctx.data.hoy) || ya.has(m.id)).sort((x, y) => x.nombre.localeCompare(y.nombre, 'es'));
   if (!lista.length) return toast('Primero registra a los miembros de la iglesia', 'err');
-  return modal({
+  const ok = await modal({
     title: `Confirmados · ${esc(a.nombre)}`,
     body: `
       <div class="pick-tools"><div class="search">${icon('search', 16)}<input type="search" placeholder="Buscar…" data-buscar></div>
@@ -494,8 +500,10 @@ function elegirConfirmados(ctx, a, r) {
       const res = await call('setConfirmados', { actividadId: a.id, miembroIds: ids, cargas });
       toast(`${res.confirmados} confirmado${res.confirmados === 1 ? '' : 's'}`);
       await ctx.refresh();
+      nuevos = ctx.data.inscripciones.filter((x) => x.actividadId === a.id && ids.includes(x.miembroId) && !ya.has(x.miembroId)).map((x) => x.id);
     }
   });
+  if (ok) await pedirAsistencia(ctx, a.id, nuevos);
 }
 
 function registrarPago(ctx, a, ins, nombre, total, nCargas) {
@@ -523,11 +531,12 @@ function registrarPago(ctx, a, ins, nombre, total, nCargas) {
 }
 
 // Inscrito: alguien que no es miembro (solo el nombre), si es niño y a cargo de qué adulto (su cuota se suma a la del adulto)
-function editarInscrito(ctx, a, r, x, nombreIns) {
+async function editarInscrito(ctx, a, r, x, nombreIns) {
+  let nuevo = '';
   const noMiembro = !x || !x.miembroId;
   const adultoAntiguo = x?.cargoDe && r.ins.find((y) => y.id === x.cargoDe);
   const precioNino = partesDe(a).length ? 'según las partes a las que va' : a.ninosDistinta === 'si' ? `cuota de niños: ${a.cuotaNinos ? money(a.cuotaNinos) : 'gratis'}` : 'paga la cuota de adulto';
-  return modal({
+  const ok = await modal({
     title: x ? `Inscrito · ${esc(nombreIns(x))}` : `Agregar quien no es miembro · ${esc(a.nombre)}`,
     body: `
       ${noMiembro ? `<label class="field"><span>Nombre</span><input name="nombre" maxlength="80" required placeholder="Nombre y apellido" value="${esc(x?.nombre || '')}"></label>` : ''}
@@ -561,11 +570,31 @@ function editarInscrito(ctx, a, r, x, nombreIns) {
       const d = formData(f);
       const out = { actividadId: a.id, id: x?.id, nombre: d.nombre || '', nino: f.nino.checked, cargoDe: f.soltarCargo?.checked ? '' : (x?.cargoDe || '') };
       if (f.cargasAdultos) { out.cargasAdultos = +f.cargasAdultos.value || 0; out.cargasNinos = +f.cargasNinos.value || 0; }
-      await call('saveInscripcionGeneral', out);
+      const res = await call('saveInscripcionGeneral', out);
+      if (!x) nuevo = res.id;
       toast(x ? 'Inscrito actualizado' : 'Agregado a la actividad');
       await ctx.refresh();
     }
   });
+  if (ok && nuevo) await pedirAsistencia(ctx, a.id, [nuevo]);
+}
+
+// Recién agregados a una actividad por partes: pide de inmediato a qué partes va cada uno, uno tras otro.
+// Ya están guardados y van a todo; al cerrar la ventana, los que faltan quedan así
+async function pedirAsistencia(ctx, actividadId, ids) {
+  const a = ctx.data.actividades.find((y) => y.id === actividadId);
+  if (!a || !partesDe(a).length || !ids.length) return;
+  const r = resumenActividadGeneral(ctx.data, a);
+  const nombreIns = (x) => (x.miembroId ? ctx.data.miembros.find((m) => m.id === x.miembroId)?.nombre : x.nombre) || '—';
+  const cola = r.ins.filter((x) => ids.includes(x.id)).sort((p, q) => nombreIns(p).localeCompare(nombreIns(q), 'es'));
+  let cambios = false;
+  for (let i = 0; i < cola.length; i++) {
+    const res = await asistenciaInscrito(ctx, a, r, cola[i], nombreIns, { pos: i + 1, total: cola.length, faltan: cola.slice(i + 1) });
+    if (!res) break;
+    cambios = cambios || res.cambio;
+    if (res.todos) break;
+  }
+  if (cambios) { toast('Asistencia guardada'); await ctx.refresh(); }
 }
 
 // lo buscado en los confirmados (se mantiene al guardar, porque la página se vuelve a dibujar)
@@ -580,7 +609,9 @@ function textoAsistencia(partes, x) {
   return va === cuentan.length ? 'Va a todo' : va ? `No va a ${cuentan.length - va} parte${cuentan.length - va === 1 ? '' : 's'}` : 'No va a ninguna parte';
 }
 // Asistencia de un inscrito como lista, agrupada por día (más cómoda en el celular que la tabla)
-function asistenciaInscrito(ctx, a, r, x, nombreIns) {
+// nuevo = { pos, total, faltan } cuando se acaba de agregar (ver pedirAsistencia)
+function asistenciaInscrito(ctx, a, r, x, nombreIns, nuevo = null) {
+  const faltan = nuevo?.faltan || [];
   const partes = partesDe(a);
   const adulto = x.cargoDe && r.ins.find((y) => y.id === x.cargoDe);
   const pagado = !!(x.movId || adulto?.movId);
@@ -590,13 +621,17 @@ function asistenciaInscrito(ctx, a, r, x, nombreIns) {
   return modal({
     title: `Asistencia · ${esc(nombreIns(x))}`,
     body: `
+      ${nuevo ? `<p class="muted small">${nuevo.total > 1 ? `<b>${nuevo.pos} de ${nuevo.total}</b> · ` : ''}Ya está en la lista. Desmarca las partes a las que no va.</p>` : ''}
       ${pagado ? `<p class="asis-aviso">${icon('alert', 15)} <span>La cuota ya está pagada${x.movId ? '' : ` con la de ${esc(nombreIns(adulto))}`}. Para cambiar la asistencia, anula el pago primero.</span></p>` : ''}
       ${nCargas(x) ? `<p class="muted small">Sus cargas (${esc(textoCargas(x))}) van a las mismas partes.</p>` : ''}
       ${dias.map((f) => `${dias.length > 1 ? `<h4 class="act-sub">${f ? cap(diaTxt(f)) : 'Otros cobros'}</h4>` : ''}<ul class="asis-lista">${partes.filter((pt) => (pt.fecha || '') === f).map((pt) => `<li><label><input type="checkbox" data-pt="${esc(pt.id)}" ${pagado ? 'disabled' : ''}><span>${esc(corto(pt))}</span><span class="muted" data-precio-pt></span></label></li>`).join('')}</ul>`).join('')}
+      ${faltan.length ? `<label class="check"><input type="checkbox" name="todos"> Aplicar lo mismo ${faltan.length === 1 ? 'a la persona que falta' : `a las ${faltan.length} personas que faltan`}</label>` : ''}
       <p class="act-total asis-total" data-total-asis aria-live="polite"></p>`,
-    submitLabel: 'Guardar',
+    submitLabel: faltan.length ? 'Guardar y seguir' : 'Guardar',
     hideFooter: pagado,
     onOpen(f) {
+      if (nuevo) f.querySelector('.modal-foot [data-close]').textContent = faltan.length ? 'Van a todo' : 'Va a todo';
+      f.todos?.addEventListener('change', () => { f.querySelector('[type=submit]').textContent = f.todos.checked ? 'Guardar para todos' : 'Guardar y seguir'; });
       const pintar = () => {
         const y = { ...x, sinPartes: [...sin].join(',') };
         f.querySelectorAll('[data-pt]').forEach((c) => {
@@ -616,8 +651,15 @@ function asistenciaInscrito(ctx, a, r, x, nombreIns) {
       f.querySelectorAll('[data-pt]').forEach((c) => c.addEventListener('change', () => { if (c.checked) sin.delete(c.dataset.pt); else sin.add(c.dataset.pt); pintar(); }));
       pintar();
     },
-    async onSubmit() {
-      await call('saveInscripcionGeneral', { actividadId: a.id, id: x.id, nombre: x.miembroId ? '' : x.nombre, nino: x.nino === 'si', cargoDe: x.cargoDe || '', sinPartes: [...sin] });
+    async onSubmit(f) {
+      const guardar = (y) => call('saveInscripcionGeneral', { actividadId: a.id, id: y.id, nombre: y.miembroId ? '' : y.nombre, nino: y.nino === 'si', cargoDe: y.cargoDe || '', sinPartes: [...sin] });
+      if (nuevo) {
+        const todos = !!f.todos?.checked;
+        // quien va a todo ya está guardado así
+        if (sin.size) for (const y of [x, ...(todos ? faltan : [])]) await guardar(y);
+        return { cambio: sin.size > 0, todos };
+      }
+      await guardar(x);
       toast('Asistencia guardada');
       await ctx.refresh();
       document.querySelector(`[data-asistencia="${x.id}"]`)?.focus({ preventScroll: true });
@@ -629,6 +671,8 @@ function asistenciaInscrito(ctx, a, r, x, nombreIns) {
 // con el total de cada uno y, abajo, cuántos van a cada parte (para saber comidas y camas)
 // lo buscado en la asistencia por partes (se mantiene al marcar, porque la página se vuelve a dibujar)
 let buscaPartes = { id: '', q: '' };
+// hasta dónde se deslizó la tabla (cada casilla que se marca vuelve a dibujar la página)
+let posPartes = { id: '', top: 0, left: 0 };
 function tablaPartes(a, r, ins, nombreIns) {
   const partes = partesDe(a);
   const q = buscaPartes.id === a.id ? buscaPartes.q : '';
@@ -640,7 +684,7 @@ function tablaPartes(a, r, ins, nombreIns) {
     <header class="card-head"><div><h3>Asistencia por partes</h3><p class="muted">Marca a qué partes va cada persona: su cuota se calcula sola.${partes.some((pt) => pt.tipo === 'dia') ? ' Al quitarle las noches a alguien se le cobra por el día; desmarca los días que no vaya.' : ''} No se puede cambiar a quien ya pagó (anula el pago primero).</p></div></header>
     ${ins.length ? `<div class="pick-tools"><div class="search">${icon('search', 16)}<input type="search" placeholder="Buscar inscrito…" value="${esc(q)}" data-buscar-partes aria-label="Buscar inscrito"></div></div>
     <p class="muted small" data-sin-resultados hidden>Nadie coincide con la búsqueda.</p>
-    <div class="table-wrap"><table class="table act-grid-partes">
+    <div class="table-wrap partes-scroll"><table class="table act-grid-partes">
       <thead><tr><th>Inscrito</th>${partes.map((pt) => `<th class="num" title="${esc(pt.nombre)} · ${money(pt.precio)}">${esc(corto(pt))}<br><small class="muted">${money(pt.precio)}</small></th>`).join('')}<th class="num">Cuota</th></tr></thead>
       <tbody>${ins.map((x) => `<tr class="${x.cargoDe ? 'ins-carga' : ''}" data-nombre="${esc(sinTildes(nombreIns(x)))}">
         <td>${x.cargoDe ? icon('dentro', 13) + ' ' : ''}${esc(nombreIns(x))}${x.nino === 'si' ? ' <span class="tag tag-ambar">Niño</span>' : ''}${nCargas(x) ? `<br><small class="muted">+ ${esc(textoCargas(x))} a su cargo</small>` : ''}</td>
